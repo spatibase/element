@@ -201,12 +201,13 @@ function withAbort<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   })
 }
 
-/** Only reuse cache if new click is very close to original center.
+/** Only reuse cache for the same search radius (it grows as the map zooms out) and if the new
+ *  click is very close to the original center.
  *  Using full radius would miss features near the new click but outside the old query. */
 const CACHE_REUSE_DISTANCE_M = 15
 
-function isWithinCachedRadius(endpoint: string, lat: number, lon: number): boolean {
-  if (!_cache || _cache.endpoint !== endpoint) return false
+function isCached(endpoint: string, lat: number, lon: number, radiusM: number): boolean {
+  if (!_cache || _cache.endpoint !== endpoint || _cache.radiusM !== radiusM) return false
   const d = distance(point([lon, lat]), point([_cache.lon, _cache.lat]), { units: 'meters' })
   return d <= CACHE_REUSE_DISTANCE_M
 }
@@ -230,7 +231,7 @@ export async function fetchOverpassFeatures(
   const signal = o.signal
   const endpoint = o.endpoint ?? OVERPASS_DEFAULTS.endpoint
   // Cache hit
-  if (isWithinCachedRadius(endpoint, lat, lon) && _cache) {
+  if (isCached(endpoint, lat, lon, radiusM) && _cache) {
     return filterAndSort(_cache.results, clickLngLat)
   }
 
@@ -492,8 +493,17 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+interface OverpassResponse { elements?: OverpassElement[]; remark?: string }
+
+/** A query the server gave up on (its time or memory limit) also comes back as HTTP 200:
+ *  no elements, or only some, and a `remark` saying why. */
+function throwOnRuntimeError(remark: string | undefined): void {
+  if (!remark?.includes('runtime error')) return
+  throw new OverpassError(/timed out|timeout/i.test(remark) ? 'timeout' : 'busy', remark)
+}
+
 /** One POST with its own timeout (covering the body too), also cancelled by `signal`. */
-async function attempt(body: string, signal: AbortSignal, o: OverpassOptions): Promise<{ res: Response; data?: { elements?: OverpassElement[] } }> {
+async function attempt(body: string, signal: AbortSignal, o: OverpassOptions): Promise<{ res: Response; data?: OverpassResponse }> {
   const ctrl = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, o.timeoutMs ?? OVERPASS_DEFAULTS.timeoutMs)
@@ -524,6 +534,7 @@ async function doFetch(lat: number, lon: number, radiusM: number, signal: AbortS
   for (let i = 0; ; i++) {
     const { res, data } = await attempt(body, signal, o)
     if (res.ok) {
+      throwOnRuntimeError(data?.remark)
       return (data?.elements ?? [])
         .map(el => el.type === 'way' ? wayToResult(el) : el.type === 'relation' ? relationToResult(el) : null)
         .filter((r): r is OverpassResult => r !== null)

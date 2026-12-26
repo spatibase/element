@@ -6,6 +6,11 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Picker says when the map data server gave up.** When Overpass ran out of time or memory for a lookup, the Picker said "No features found here" and kept saying so on that spot. It now says the server took too long or is busy (`onError` gets `timeout` or `busy`), and the next click asks again.
+- **Zooming out and clicking the same spot again searches the wider area.** The Picker reused the result of the smaller search, so the middle of a large park could stay "No features found here".
+
 ---
 
 ## [0.4.0] — 2026-11-24
