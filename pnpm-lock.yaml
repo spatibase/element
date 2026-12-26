@@ -504,9 +504,6 @@ importers:
       '@turf/intersect':
         specifier: ^7.3.4
         version: 7.3.4
-      '@turf/polygon-smooth':
-        specifier: ^7.3.4
-        version: 7.3.4
       '@turf/simplify':
         specifier: ^7.3.4
         version: 7.3.4
@@ -1457,9 +1454,6 @@ packages:
 
   '@turf/meta@7.3.4':
     resolution: {integrity: sha512-tlmw9/Hs1p2n0uoHVm1w3ugw1I6L8jv9YZrcdQa4SH5FX5UY0ATrKeIvfA55FlL//PGuYppJp+eyg/0eb4goqw==}
-
-  '@turf/polygon-smooth@7.3.4':
-    resolution: {integrity: sha512-AnpaGgNYVvP/dfz10id3AotDrUh9O+4unXCk3es1ff51VrpUhVgH3H+zyTSbVL4zAXN/ejPb8UnKCxDvNOQs4g==}
 
   '@turf/polygon-to-line@7.3.4':
     resolution: {integrity: sha512-xhmOZ5rHZAKLUDLeYKWMsX84ip8CCGOcGLBHtPPYOjdIDHddMV6Sxt5kVgkmlZpK6NEWEmOD6lYR4obxHcHlGA==}
@@ -4221,13 +4215,6 @@ snapshots:
   '@turf/meta@7.3.4':
     dependencies:
       '@turf/helpers': 7.3.4
-      '@types/geojson': 7946.0.16
-      tslib: 2.8.1
-
-  '@turf/polygon-smooth@7.3.4':
-    dependencies:
-      '@turf/helpers': 7.3.4
-      '@turf/meta': 7.3.4
       '@types/geojson': 7946.0.16
       tslib: 2.8.1
 
