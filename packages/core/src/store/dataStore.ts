@@ -1609,12 +1609,19 @@ export const createDataStore = (options?: DataStoreOptions) => {
     if (!get().canAddFeatures(incoming.length - get().features.length)) return
     // Only features the text brought in (new objects) can carry a new type: O(changed).
     if (!get().canUseGeometryTypes(incoming.filter((f) => !known.has(f)).map((f) => f.geometry.type))) return
-    const features = incoming.map((f) => known.has(f) ? f : ({
-      ...f,
-      id: (f.id !== undefined && f.id !== null && String(f.id).length > 0) ? String(f.id) : crypto.randomUUID(),
-      type: 'Feature' as const,
-      properties: f.properties ?? {},
-    }))
+    // Ids stay unique: a feature copied in the text gets a new one, the first (or untouched) keeps its own.
+    const taken = new Set<string>()
+    for (const f of incoming) if (known.has(f)) taken.add(f.id)
+    const features = incoming.map((f) => {
+      if (known.has(f)) return f
+      const given = f.id !== undefined && f.id !== null ? String(f.id) : ''
+      const id = given.length > 0 && !taken.has(given) ? given : crypto.randomUUID()
+      taken.add(id)
+      // The text's bbox is the one from before the edit: snapping, box select and "Zoom to" rely on it.
+      const { bbox: _old, ...rest } = f
+      const bbox = storedBBox(f.geometry)
+      return { ...rest, id, type: 'Feature' as const, properties: f.properties ?? {}, ...(bbox && { bbox }) }
+    })
     // Features deleted in the text leave the selection.
     const ids = new Set(features.map((f) => f.id))
     set((state) => ({
