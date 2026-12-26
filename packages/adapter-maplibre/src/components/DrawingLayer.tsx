@@ -430,7 +430,11 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
           const firstPt = fresh.polygonInProgress[0]
           const firstPtPx = map.project(firstPt as [number, number])
           const d = Math.hypot(e.point.x - firstPtPx.x, e.point.y - firstPtPx.y)
-          if (d <= 48) {
+          // Under three points there is nothing to close yet: a click near the first point is a corner of a
+          // small area. Only a click right on that point is dropped (it would add the same corner twice).
+          if (fresh.polygonInProgress.length < 3) {
+            if (d <= CLICK_SLOP_PX) return
+          } else if (d <= 48) {
             if (editingMode === 'draw-polygon') fresh.commitPolygon({})
             else fresh.commitCutHole()
             return

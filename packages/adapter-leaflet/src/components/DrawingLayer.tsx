@@ -408,7 +408,11 @@ if (dataStore.getState().selectedIds.length > 0) dataStore.setState({ selectedId
             const firstPt = s.polygonInProgress[0]
             const firstPtPx = map.latLngToLayerPoint([firstPt[1], firstPt[0]]) // Leaflet expects [lat, lng]
             const dist = Math.hypot(e.layerPoint.x - firstPtPx.x, e.layerPoint.y - firstPtPx.y)
-if (dist <= 48) {
+            // Under three points there is nothing to close yet: a click near the first point is a corner of a
+            // small area. Only a click right on that point is dropped (it would add the same corner twice).
+            if (s.polygonInProgress.length < 3) {
+              if (dist <= CLICK_SLOP_PX) return
+            } else if (dist <= 48) {
               // User clicked near the start node! Close the shape instead of adding a node.
               if (editingMode === 'draw-polygon') s.commitPolygon({})
               else if (editingMode === 'cut-hole') s.commitCutHole()

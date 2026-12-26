@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **You can draw small areas.** While an area (or a hole) had only two points, a third click within 48 pixels of the first one did nothing, so a small triangle could not be drawn without zooming in. The click now adds the point.
+
 ---
 
 ## [0.4.0] — 2026-11-24
