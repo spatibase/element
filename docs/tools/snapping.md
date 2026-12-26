@@ -52,6 +52,8 @@ Snap targets belonging to the feature currently being edited are excluded. This 
 
 With [topological editing](./vertex-editing.md#topological-editing) on, a neighbour that moves along with the dragged point isn't a target either, so you can move a shared corner or edge by less than the snap radius.
 
+Hidden features, and those in a hidden group, are never snapped to.
+
 ---
 
 ## Visual indicator

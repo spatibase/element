@@ -154,7 +154,7 @@ export function findSnapPoint(
   }
 
   for (const f of features) {
-    if (excludeFeatureIds.has(f.id)) continue
+    if (f.hidden || excludeFeatureIds.has(f.id)) continue
 
     // BBox culling against the pixel-threshold box (exact: the box is unprojected
     // from pixels, so it is right at every latitude). Features without a cached

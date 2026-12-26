@@ -10,6 +10,7 @@ import type { GeoJSONFeature } from '@element-editor/core'
 import {
   findTopologicalNeighbors,
   findSharedEdgeNeighbors,
+  snapTargets,
   groupNeighborsByFeature,
   applyTopoMove,
   neighbourPatch,
@@ -408,7 +409,7 @@ export function VertexEditor({
   function snapDragged(map: L.Map, lng: number, lat: number, modKey = false): { lng: number; lat: number } {
     const ui = uiStore.getState()
     const snap = ui.snapEnabled && !modKey
-      ? findSnapPoint(lng, lat, map, dataStore.getState().features, 15, new Set([feature.id, ...movingAlongRef.current]))
+      ? findSnapPoint(lng, lat, map, snapTargets(dataStore.getState()), 15, new Set([feature.id, ...movingAlongRef.current]))
       : null
     if (snap) ui.setSnappedCoord(snap.latlng)
     else if (ui.snappedCoord) ui.setSnappedCoord(null)

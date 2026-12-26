@@ -14,7 +14,8 @@
  */
 import { useEffect } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
-import { useUIStore, useGeoStore, useDataStore } from '../store/StoreContext'
+import { useUIStore, useGeoStore } from '../store/StoreContext'
+import { snapTargets } from '@element-editor/core/internal'
 import { findSnapPoint } from '../utils/snapping'
 import { emptyFC } from '../utils/geojson'
 import { rafThrottle } from '../utils/rafThrottle'
@@ -106,7 +107,6 @@ export default function SnapController({ map }: Props) {
   const { uiStore, dataStore } = useGeoStore()
   const editingMode = useUIStore((s) => s.editingMode)
   const snapEnabled = useUIStore((s) => s.snapEnabled)
-  const features = useDataStore((s) => s.features)
   const vertexEditActive = useUIStore((s) => s.vertexEditActive)
   const palette = useAccentPaint(map, ACCENT_PAINT)
 
@@ -141,7 +141,7 @@ export default function SnapController({ map }: Props) {
 
       // Never snap to a feature just added under the still cursor (freshFeature.ts).
       const fresh = freshFeatureId()
-      const snap = findSnapPoint(e.lngLat.lng, e.lngLat.lat, map, features, 15, new Set(fresh ? [fresh] : []))
+      const snap = findSnapPoint(e.lngLat.lng, e.lngLat.lat, map, snapTargets(dataStore.getState()), 15, new Set(fresh ? [fresh] : []))
       if (!snap) { clearSnap(); return }
 
       // During vertex-edit, don't snap to the feature's OWN vertices — that
@@ -184,7 +184,7 @@ export default function SnapController({ map }: Props) {
       window.removeEventListener('pointerdown', flush, true)
       window.removeEventListener('pointerup', flush, true)
     }
-  }, [editingMode, snapEnabled, features, vertexEditActive, map, uiStore, dataStore, palette])
+  }, [editingMode, snapEnabled, vertexEditActive, map, uiStore, dataStore, palette])
 
   return null
 }

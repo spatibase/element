@@ -54,6 +54,7 @@ export {
   neighbourPatch,
 } from './utils/topology'
 export type { NeighborVertex, TopoUpdate } from './utils/topology'
+export { snapTargets } from './utils/snapTargets'
 
 // Floating-box placement (tooltips, cursor hints)
 export { placeBox } from './utils/placeBox'

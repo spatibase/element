@@ -40,6 +40,7 @@ import {
   commitTopoDelete,
   insertedPosition,
   findSharedEdgeNeighbors,
+  snapTargets,
   vertexEditPatch,
   withXY,
   attachLongPress,
@@ -600,7 +601,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
       coord = [me.lngLat.lng, me.lngLat.lat]
       const mod = me.originalEvent.metaKey || me.originalEvent.ctrlKey
       if (uiStore.getState().snapEnabled && !mod) {
-        const snap = findSnapPoint(coord[0], coord[1], map, dataStore.getState().features, 15, noSnap)
+        const snap = findSnapPoint(coord[0], coord[1], map, snapTargets(dataStore.getState()), 15, noSnap)
         if (snap) coord = snap.lnglat
       }
       paint.schedule()

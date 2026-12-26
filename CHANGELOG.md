@@ -11,6 +11,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **A corner shared with a neighbour can be moved a little on Leaflet.** With Topological editing on, a shared corner or midpoint dropped within 15 pixels of where it was snapped back to the neighbour. It now stays where you drop it and the neighbour follows. On both engines this also works for a point pulled out of a shared edge. Everything else is still a snap target.
 - **Cmd/Ctrl frees a dragged point at any moment on Leaflet.** If the point had already snapped when you pressed the key, it was still dropped on the snap target.
 - **Neighbours follow a shared corner after you switch windows with Cmd+Tab.** The editor thought Cmd was still held, so only the point you dragged moved.
+- **Points no longer snap to hidden features.** With a feature or its group hidden in the layers panel, drawing, measuring and point editing still snapped to it.
 
 ---
 
