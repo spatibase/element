@@ -83,6 +83,24 @@ test.describe('Search / Geocoding', () => {
     await expect(input).toBeFocused()
   })
 
+  test('Enter on a changed query goes to its own result, not to the slow answer of the one before', async ({ page }) => {
+    await page.unroute('**/nominatim.openstreetmap.org/**')
+    const asked: string[] = []
+    await page.route('**/nominatim.openstreetmap.org/**', async (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q')!
+      asked.push(q)
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      const result = q === 'Eiffel Tower' ? NOMINATIM_EIFFEL : { ...NOMINATIM_EIFFEL, place_id: 2, display_name: 'Prague, Czechia', lat: '50.0875', lon: '14.4213' }
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify([result]) }).catch(() => {}) // cancelled
+    })
+    const input = page.getByPlaceholder(/search/i)
+    await input.fill('Prague')
+    await expect.poll(() => asked).toEqual(['Prague'])
+    await input.fill('Eiffel Tower')
+    await input.press('Enter')
+    await expect.poll(() => nearEiffel(page), { timeout: 6000 }).toBe(true)
+  })
+
   test('ArrowDown + Enter goes to the highlighted result', async ({ page }) => {
     await page.unroute('**/nominatim.openstreetmap.org/**')
     await mockNominatim(page, [{ ...NOMINATIM_EIFFEL, place_id: 2, display_name: 'Prague, Czechia', lat: '50.0875', lon: '14.4213' }, NOMINATIM_EIFFEL])
