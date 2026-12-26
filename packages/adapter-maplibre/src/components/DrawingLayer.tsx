@@ -14,6 +14,7 @@ import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { isModifierDragConsumed } from '../utils/modifierDragFlag'
 import { markFreehandCommit, isFreehandCommitConsumed } from '../utils/freehandCommitFlag'
 import { toolCursor } from '../utils/toolCursor'
+import { forwardOutsideRelease } from '../utils/outsideRelease'
 
 const FREEHAND_PX_TOLERANCE = 3
 const DRAG_DRAW_MIN_PX = 5 // minimum drag distance to commit a drag-to-draw shape
@@ -52,6 +53,10 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
   const isDragDrawingRef = useRef(false)
   const dragStartPxRef = useRef<{ x: number; y: number } | null>(null)
   const clickGuard = useRef(createClickRepeatGuard()).current
+
+  // A drag (of a shape being drawn, or of a feature) also ends when released off the map.
+  useEffect(() => forwardOutsideRelease(map), [map])
+
   // Spacebar-to-pan: while held, drawing clicks/mousedowns are suppressed and
   // map pan stays enabled so the user can re-frame the map without exiting
   // the active tool. Mirrors adapter-leaflet's `isSpacePanningRef`.

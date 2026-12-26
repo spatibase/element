@@ -8,6 +8,7 @@ import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES }
 import { snapToAngle } from '../utils/snapping'
 import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { markFreehandCommit } from '../utils/freehandCommitFlag'
+import { forwardOutsideRelease } from '../utils/outsideRelease'
 import { markModifierDragEnd, isModifierDragConsumed } from '../utils/modifierDragFlag'
 
 const FREEHAND_PX_TOLERANCE = 3 // pixels of perpendicular tolerance for RDP simplification
@@ -57,6 +58,9 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
   const isDragDrawingRef = useRef(false)
   const dragStartPixelRef = useRef<{ x: number; y: number } | null>(null)
   const clickGuard = useRef(createClickRepeatGuard()).current
+
+  // A drag (of a shape being drawn, or of a feature) also ends when released off the map.
+  useEffect(() => forwardOutsideRelease(map), [map])
 
   // Fast clicking: the hand is often still moving when the button goes down, and Leaflet's
   // 3 px drag threshold turns that click into a tiny pan (no click, no point). Click tools get

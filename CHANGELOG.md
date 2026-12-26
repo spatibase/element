@@ -12,6 +12,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **Space pans the map in the Freehand tool on Leaflet.** Holding Space and dragging drew a stroke; it now moves the map and draws nothing, as in the other tools.
 - **Escape drops a freehand stroke you are still drawing.** The part drawn after Escape was saved as a shape.
 - **The map stays still under a freehand stroke.** After you moved a feature with Cmd/Ctrl or Alt while the Freehand tool was on, the next stroke also panned the map.
+- **A drag ends when you let go outside the map.** Releasing a feature, or a freehand, rectangle or circle draw, over a panel, the toolbar or outside the map left it stuck to the pointer until the next click. It is now dropped where you release it.
 
 ---
 
