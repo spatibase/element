@@ -933,7 +933,8 @@ export const createDataStore = (options?: DataStoreOptions) => {
       reportError(new ElementEditorError('unsupported', 'clipboard', `The system clipboard is not available here; ${only}`), { quiet: true })
       return Promise.resolve(false)
     }
-    const json = JSON.stringify({ type: 'FeatureCollection', features: selected }, null, 2)
+    const clean = selected.map(({ _validation: _state, ...f }) => withFiniteBBox(f)) // as exportGeoJSON
+    const json = JSON.stringify({ type: 'FeatureCollection', features: clean }, null, 2)
     return clip.writeText(json).then(() => true, (err: unknown) => {
       reportError(new ElementEditorError('permission-denied', 'clipboard', `The browser blocked the system clipboard; ${only}`, { cause: err }), { quiet: true })
       return false
@@ -942,10 +943,18 @@ export const createDataStore = (options?: DataStoreOptions) => {
 
   pasteSelection: () => {
     const state = get()
+    // The clipboard may hold GeoJSON from elsewhere: `geometry` can be null (RFC 7946),
+    // and a group can be one this editor doesn't have (another editor's, or deleted since the copy).
+    // A feature left in an unknown group would be missing from the layer list.
+    const groupIds = new Set(state.groups.map((g) => g.id))
+    const clipboard = state.clipboard.filter((f) => isGeometry(f?.geometry)).map((f) => ({
+      ...f,
+      groupId: f.groupId && groupIds.has(f.groupId) ? f.groupId : undefined,
+    }))
     // ponytail: all-or-nothing — a partial paste of a selection would be a surprise.
-    if (state.clipboard.length === 0 || !state.canAddFeatures(state.clipboard.length)) return false
-    if (!state.canUseGeometryTypes(state.clipboard.map((f) => f.geometry?.type), 'clipboard')) return false
-    const pasted = state.clipboard.map(f => cloneFeature(f, state.schemas, state.currentZoom, state.geometryMode))
+    if (clipboard.length === 0 || !state.canAddFeatures(clipboard.length)) return false
+    if (!state.canUseGeometryTypes(clipboard.map((f) => f.geometry.type), 'clipboard')) return false
+    const pasted = clipboard.map(f => cloneFeature(f, state.schemas, state.currentZoom, state.geometryMode))
     set((s) => ({
       undoStack: [...s.undoStack, snap(s.features, s.groups)].slice(-25),
       redoStack: [],
@@ -1600,12 +1609,19 @@ export const createDataStore = (options?: DataStoreOptions) => {
     if (!get().canAddFeatures(incoming.length - get().features.length)) return
     // Only features the text brought in (new objects) can carry a new type: O(changed).
     if (!get().canUseGeometryTypes(incoming.filter((f) => !known.has(f)).map((f) => f.geometry.type))) return
-    const features = incoming.map((f) => known.has(f) ? f : ({
-      ...f,
-      id: (f.id !== undefined && f.id !== null && String(f.id).length > 0) ? String(f.id) : crypto.randomUUID(),
-      type: 'Feature' as const,
-      properties: f.properties ?? {},
-    }))
+    // Ids stay unique: a feature copied in the text gets a new one, the first (or untouched) keeps its own.
+    const taken = new Set<string>()
+    for (const f of incoming) if (known.has(f)) taken.add(f.id)
+    const features = incoming.map((f) => {
+      if (known.has(f)) return f
+      const given = f.id !== undefined && f.id !== null ? String(f.id) : ''
+      const id = given.length > 0 && !taken.has(given) ? given : crypto.randomUUID()
+      taken.add(id)
+      // The text's bbox is the one from before the edit: snapping, box select and "Zoom to" rely on it.
+      const { bbox: _old, ...rest } = f
+      const bbox = storedBBox(f.geometry)
+      return { ...rest, id, type: 'Feature' as const, properties: f.properties ?? {}, ...(bbox && { bbox }) }
+    })
     // Features deleted in the text leave the selection.
     const ids = new Set(features.map((f) => f.id))
     set((state) => ({

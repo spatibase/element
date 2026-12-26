@@ -6,6 +6,15 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **One feature without a geometry no longer blocks a paste.** GeoJSON allows `"geometry": null`, but a single such feature made `Cmd+V` / `Ctrl+V` do nothing at all. Now only the features without a usable geometry are left out.
+- **Pasted features always show in the layers panel.** A feature copied from a group this editor doesn't have (another editor's, or one you deleted after copying) landed on the map but not in the list. It is now pasted ungrouped.
+- **Copied GeoJSON no longer contains Element's internal `_validation`.**
+- **Pasting into the GeoJSON editor or a table cell stays there.** The paste also added a copy of the features to the map.
+- **Coordinates edited in the GeoJSON inspector take effect everywhere.** The feature kept the `bbox` from before the edit, so snapping, box selection and "Zoom to feature" still used the old place, and `onChange` handed it on.
+- **Copying a feature inside the GeoJSON inspector gives the copy its own id.** Before, both shared one id: edits reached only the first, and deleting one deleted both.
+
 ---
 
 ## [0.4.0] — 2026-11-24
