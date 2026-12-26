@@ -294,7 +294,7 @@ The `routingApiKey` prop (on `<ElementEditor>` or an adapter's `ElementEditorCon
 
 ## Picker
 
-**Default key:** `X` | **Produces:** `Polygon` or `LineString` imported from OpenStreetMap
+**Default key:** `X` | **Produces:** `Polygon` imported from OpenStreetMap
 
 The picker doesn't draw — it imports. Click anywhere on the map and Element finds the shapes under the click (buildings, parks, water bodies, land use, etc.) and drops the one you clicked into your FeatureCollection as an editable feature. On MapLibre with an OpenMapTiles-schema vector basemap (the built-in OpenFreeMap styles), the shapes come straight from the loaded map tiles: instant, no network request. Otherwise (Leaflet, raster or other basemaps, or nothing in the tiles at that spot) Element queries the Overpass API; a pulse marker shows while that runs.
 
@@ -307,7 +307,7 @@ The picker doesn't draw — it imports. Click anywhere on the map and Element fi
 
 **What gets imported:**
 
-- The raw OSM geometry (polygon or linestring) in WGS84.
+- The outline of the OSM area, with its holes, in WGS84. Streets, paths and other lines are not offered.
 - The OSM `name` tag as the feature's `name` property. Other tags are discarded — the shape becomes a plain feature using your default schema.
 - Once imported, the feature is identical to any other: editable, snappable, exportable. It does not retain an OSM id or tag reference.
 
@@ -332,7 +332,7 @@ The picker doesn't draw — it imports. Click anywhere on the map and Element fi
 
 **When to use Picker vs the other tools:**
 
-Use Picker when the shape you want already exists in OSM (a specific park, lake, building footprint, street) — click it instead of tracing it. Use Area or Freehand when you're defining your own area that doesn't correspond to a real-world feature.
+Use Picker when the shape you want already exists in OSM (a specific park, lake, building footprint) — click it instead of tracing it. For a street use Route or Line. Use Area or Freehand when you're defining your own area that doesn't correspond to a real-world feature.
 
 ---
 
