@@ -13,7 +13,7 @@
 import { ElementEditorError, httpErrorCode } from './errors'
 import { warnOnce } from './warnOnce'
 
-export const ORS_DEFAULT_URL = 'https://api.openrouteservice.org/v2/directions/foot-walking/geojson'
+export const ORS_DEFAULT_URL = 'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson'
 export const OSRM_DEFAULT_URL = 'https://router.project-osrm.org/route/v1/foot'
 export const ORS_ATTRIBUTION = 'Routing © <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice.org</a> by HeiGIT'
 

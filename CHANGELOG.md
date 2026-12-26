@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Route tool works with an OpenRouteService key again.** OpenRouteService switched off `api.openrouteservice.org` on 2026-11-24, so every route with a key fell back to a straight line. Element now uses the new address, `api.heigit.org`; your key stays the same. If your site sends a Content Security Policy, replace `https://api.openrouteservice.org` with `https://api.heigit.org` in `connect-src`.
+
 ---
 
 ## [0.4.0] — 2026-11-24

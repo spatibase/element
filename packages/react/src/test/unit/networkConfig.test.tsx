@@ -28,7 +28,7 @@ describe('fetchRoute options', () => {
   it('ORS: the key picks it; a custom url; self-hosted ORS without a key sends no Authorization', async () => {
     const f = vi.fn(async (_u: string, _i?: RequestInit) => ok(ORS))
     await fetchRoute(wps, { apiKey: 'k', fetch: f as unknown as typeof fetch })
-    expect(f.mock.calls[0][0]).toBe('https://api.openrouteservice.org/v2/directions/foot-walking/geojson')
+    expect(f.mock.calls[0][0]).toBe('https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson')
     expect(f.mock.calls[0][1]!.headers).toMatchObject({ Authorization: 'k' })
     await fetchRoute(wps, { provider: 'ors', url: 'https://ors.example/v2/directions/foot-walking/geojson', fetch: f as unknown as typeof fetch })
     expect(f.mock.calls[1][0]).toBe('https://ors.example/v2/directions/foot-walking/geojson')
