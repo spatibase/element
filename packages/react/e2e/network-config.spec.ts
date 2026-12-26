@@ -12,7 +12,7 @@ type MapLibreMap = import('maplibre-gl').Map
 const MAPLIBRE_MAJOR = parseInt(JSON.parse(readFileSync(new URL('../node_modules/maplibre-gl/package.json', import.meta.url), 'utf8')).version, 10)
 type Req = { url: string; headers: Record<string, string> }
 
-const DEFAULT_HOSTS = /overpass-api\.de|nominatim\.openstreetmap\.org|router\.project-osrm\.org|api\.openrouteservice\.org|tiles\.openfreemap\.org|tiles\.mapterhorn\.com|tile\.openstreetmap\.org|cdn\.jsdelivr\.net/
+const DEFAULT_HOSTS = /overpass-api\.de|nominatim\.openstreetmap\.org|router\.project-osrm\.org|api\.heigit\.org|tiles\.openfreemap\.org|tiles\.mapterhorn\.com|tile\.openstreetmap\.org|cdn\.jsdelivr\.net/
 
 const PARK = {
   elements: [{
@@ -158,13 +158,13 @@ test.describe('?network=off: services off, their tools hidden', () => {
       await page.mouse.click(cx, cy)
       await expect(page.getByText('No shape here in the basemap')).toBeVisible({ timeout: 3000 })
     }
-    expect(all.filter((r) => /overpass|nominatim|osrm|openrouteservice/.test(new URL(r.url).hostname))).toEqual([])
+    expect(all.filter((r) => /overpass|nominatim|osrm|heigit/.test(new URL(r.url).hostname))).toEqual([])
   })
 })
 
 test('deprecated routingApiKey still routes through ORS with the key, and shows the ORS credit', async ({ page }) => {
   const ors: Req[] = []
-  await page.route('https://api.openrouteservice.org/**', async (r) => {
+  await page.route('https://api.heigit.org/openrouteservice/**', async (r) => {
     ors.push({ url: r.request().url(), headers: r.request().headers() })
     const coords = (r.request().postDataJSON() as { coordinates: number[][] }).coordinates
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { type: 'LineString', coordinates: coords } }] }) })

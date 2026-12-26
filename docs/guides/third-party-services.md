@@ -151,11 +151,11 @@ Content-Security-Policy:
   img-src 'self' data: blob: https://tile.openstreetmap.org;
   connect-src 'self' https://tiles.openfreemap.org https://tiles.mapterhorn.com
     https://tile.openstreetmap.org https://cdn.jsdelivr.net https://overpass-api.de
-    https://router.project-osrm.org https://api.openrouteservice.org
+    https://router.project-osrm.org https://api.heigit.org
     https://nominatim.openstreetmap.org;
 ```
 
-Drop the hosts of services you turn off or replace, and add your own servers (and the hosts of custom basemap styles). `api.openrouteservice.org` is used only with a routing `apiKey`, `router.project-osrm.org` only without one. Scripts need nothing extra (the editor uses no `eval`), except `script-src https://cdn.jsdelivr.net` for the default `maplibreWorker` on MapLibre 6.
+Drop the hosts of services you turn off or replace, and add your own servers (and the hosts of custom basemap styles). `api.heigit.org` (OpenRouteService) is used only with a routing `apiKey`, `router.project-osrm.org` only without one. Scripts need nothing extra (the editor uses no `eval`), except `script-src https://cdn.jsdelivr.net` for the default `maplibreWorker` on MapLibre 6.
 
 ---
 
