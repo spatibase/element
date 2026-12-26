@@ -70,6 +70,20 @@ describe('slice only changes the shape when it splits it', () => {
     await ui.getState().commitSliceShape()
   }
 
+  it('every piece stays in the group of the shape, or outside any group', async () => {
+    const { ds, ui } = setup()
+    ds.getState().addGroup('G')
+    const g = ds.getState().groups[0].id
+    ds.setState({ lastActiveGroupId: g }) // a feature of the group was selected before
+    await sliceWith([[0.5, -1], [0.5, 2]], ui)
+    expect(ds.getState().features.map((f) => f.groupId ?? null)).toEqual([null, null])
+
+    ds.getState().undo()
+    ds.setState((s) => ({ features: s.features.map((f) => ({ ...f, groupId: g })), selectedIds: ['sq'], lastActiveGroupId: null }))
+    await sliceWith([[0.5, -1], [0.5, 2]], ui)
+    expect(ds.getState().features.map((f) => f.groupId)).toEqual([g, g])
+  })
+
   it('main thread: a line across the shape splits it in one undo step', async () => {
     const { ds, ui, onError } = setup()
     await sliceWith([[0.5, -1], [0.5, 2]], ui)
