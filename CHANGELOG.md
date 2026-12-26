@@ -12,6 +12,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **Space presses the button you tabbed to.** With the keyboard focus on a button, switch or link in the editor, Space did nothing. It now works, and still pans the map everywhere else.
 - **Enter works on buttons and in the data table on Leaflet while a feature is selected.** It switched to point editing instead of pressing the focused button or opening the table cell. MapLibre was not affected.
 - **Backspace in the GeoJSON editor no longer deletes selected points on Leaflet.** While you edited points, the key also removed them from the shape.
+- **Hidden features stay out of your selection.** On Leaflet a selection box also picked features you had hidden, and on both engines Tab stepped onto them, so Delete could remove something you could not see.
 
 ---
 

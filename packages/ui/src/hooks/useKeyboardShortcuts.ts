@@ -492,7 +492,9 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
       //     should walk its own result buttons natively).
       const inSearchPopover = path.some((n) => n instanceof Element && n.hasAttribute('data-elm-search-open'))
       if (e.key === 'Tab' && !inInput && us.dialogState.type === 'closed' && !inSearchPopover && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const allFeatures = ds.features
+        // Hidden features (and those in a hidden group) are not on the map: step over them.
+        const hiddenGroups = new Set(ds.groups.filter((g) => g.hidden).map((g) => g.id))
+        const allFeatures = ds.features.filter((f) => !f.hidden && !(f.groupId && hiddenGroups.has(f.groupId)))
         if (allFeatures.length === 0) return
         e.preventDefault()
 

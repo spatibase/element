@@ -125,7 +125,7 @@ export function BoxSelectHandler({ onSelect, onDragStart, readonly, getInitialVe
 
         const state = dataStore.getState()
         const hiddenGroupIds = new Set(state.groups.filter((g) => g.hidden).map((g) => g.id))
-        const visible = state.features.filter((f) => !f.groupId || !hiddenGroupIds.has(f.groupId))
+        const visible = state.features.filter((f) => !f.hidden && !(f.groupId && hiddenGroupIds.has(f.groupId)))
 
         const selectionPoly: Feature<GeoPolygon> = {
           type: 'Feature',
@@ -290,7 +290,7 @@ export function BoxSelectHandler({ onSelect, onDragStart, readonly, getInitialVe
 
           const state = dataStore.getState()
           const hiddenGroupIds = new Set(state.groups.filter((g) => g.hidden).map((g) => g.id))
-          const visible = state.features.filter((f) => !f.groupId || !hiddenGroupIds.has(f.groupId))
+          const visible = state.features.filter((f) => !f.hidden && !(f.groupId && hiddenGroupIds.has(f.groupId)))
 
           let bestId: string | null = null
           let bestIndices: number[] = []
