@@ -492,14 +492,21 @@ function cloneFeature(feature: GeoJSONFeature, schemas: Schema[], zoom: number, 
   const newId = crypto.randomUUID()
   let newGeom: GeoJSONFeature['geometry']
   if (mode === 'spatial') {
-    const cloned = structuredClone(feature.geometry)
-    cloned.coordinates = translateGeometrySpatially(cloned.coordinates as unknown[], [0, 0], [0.0005, -0.0005]) as typeof cloned.coordinates // ~55m at equator
-    newGeom = cloned
+    // Anchored on the shape itself: the result keeps the anchor's turn of the world (and its size there).
+    const [west, south, east, north] = getGeometryBBox(feature.geometry)
+    const from: [number, number] = [(west + east) / 2, (south + north) / 2]
+    const to: [number, number] = [from[0] + 0.0005, from[1] - 0.0005] // ~55m at equator
+    const move = <G extends GeoJSONFeature['geometry']>(g: G): G => (g.type === 'GeometryCollection'
+      ? { ...g, geometries: g.geometries.map(move) }
+      : { ...g, coordinates: translateGeometrySpatially(g.coordinates as unknown[], from, to) }) as G
+    newGeom = move(feature.geometry)
   } else {
     const dLat = (20 * 360 / (256 * Math.pow(2, zoom)))
     const refLat = getRefLat(feature.geometry)
     const dLng = dLat / getMercatorLatCorrectionRatio(refLat)
-    newGeom = offsetGeometry(feature.geometry, [dLng, -dLat], false)
+    // Zoomed out the offset is many degrees: never push the copy past the bottom of the map.
+    const room = Math.max(0, getGeometryBBox(feature.geometry)[1] + 85)
+    newGeom = offsetGeometry(feature.geometry, [dLng, -Math.min(dLat, room)], false)
   }
 
   const properties = makeCopyProperties(feature.properties, feature.geometry.type)
