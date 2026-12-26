@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **Buffer and Slice work at the 180th meridian.** Buffering a shape that touches, crosses or lies beyond the antimeridian (longitudes like `190`, after a drag into the next world copy) drew the result on the other side of the map or as a band around the world, and slicing such a shape always said "The line didn't cut the shape apart". Results now stay where the shape is.
+
 ---
 
 ## [0.4.0] — 2026-11-24

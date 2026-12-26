@@ -134,3 +134,27 @@ describe('slice only changes the shape when it splits it', () => {
     expect(ds.getState().undoStack).toHaveLength(1)
   })
 })
+
+// @turf/buffer folds longitudes into [-180, 180]; the shape and the slice line may lie beyond that
+// (dragged into the next world copy) or cross the antimeridian.
+describe('slice at the antimeridian (main thread)', () => {
+  it.each([
+    ['crosses 180', 179.5],
+    ['lies beyond 180', 190],
+    ['lies beyond -180', -200],
+    ['two turns away', 730],
+  ])('splits a shape that %s, pieces stay on its turn of the world', async (_name, x) => {
+    const { ds, ui, onError } = setup()
+    ds.getState().updateFeature('sq', { geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] } })
+    ui.setState({ editingMode: 'slice-shape', lineInProgress: [[x + 0.5, -1], [x + 0.5, 2]] })
+    await ui.getState().commitSliceShape()
+    expect(onError).not.toHaveBeenCalled()
+    expect(ds.getState().features).toHaveLength(2)
+    for (const f of ds.getState().features) {
+      const lngs = (f.geometry as Polygon).coordinates[0].map((p) => p[0])
+      expect(Math.min(...lngs)).toBeGreaterThanOrEqual(x)
+      expect(Math.max(...lngs)).toBeLessThanOrEqual(x + 1)
+      expect(Math.max(...lngs) - Math.min(...lngs)).toBeCloseTo(0.5, 5)
+    }
+  })
+})

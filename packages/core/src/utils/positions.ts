@@ -48,3 +48,21 @@ export function mapPositions<G extends AnyGeometry>(geometry: G, fn: (xy: [numbe
   }
   return { ...geometry, coordinates: mapCoordinates(geometry.coordinates, fn) }
 }
+
+/**
+ * `geometry` with every longitude on the same turn of the world as `source`, the geometry it was
+ * computed from. `@turf/buffer` folds longitudes into [-180, 180], but Element keeps a shape that
+ * lies beyond or crosses the antimeridian continuous (190, not -170). A source as wide as the world
+ * has no nearest turn: the result is returned as is.
+ */
+export function onTurnOf<G extends AnyGeometry>(geometry: G, source: AnyGeometry): G {
+  let min = Infinity, max = -Infinity
+  mapPositions(source, (xy) => {
+    if (xy[0] < min) min = xy[0]
+    if (xy[0] > max) max = xy[0]
+    return xy
+  })
+  if (!(max - min < 360)) return geometry
+  const middle = (min + max) / 2
+  return mapPositions(geometry, ([x, y]) => [x + 360 * Math.round((middle - x) / 360), y])
+}

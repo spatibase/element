@@ -9,6 +9,7 @@ import { featureCollection, lineString, polygon, point as turfPoint } from '@tur
 import { distance as turfDistance } from '@turf/distance'
 import { destination as turfDestination } from '@turf/destination'
 import { project, unproject } from '../mercator'
+import { onTurnOf } from '../utils/positions'
 import { ElementEditorError } from '../utils/errors'
 import { getGeometryRunner } from '../utils/geometryRunner'
 import { TOOL_GEOMETRY_TYPES } from '../utils/geometryTypes'
@@ -726,8 +727,9 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
       } else {
         // Loaded on use: @turf/buffer pulls in JSTS + d3-geo (~70 KB gzip), the clipper ~30 KB.
         const [{ buffer }, { difference }] = await Promise.all([import('@turf/buffer'), import('@turf/difference')])
-        const bufferedLine = buffer(lineString(lineInProgress), 0.01, { units: 'meters', steps: 1 })
-        const split = difference(featureCollection([targetPoly, bufferedLine as Feature<Polygon | MultiPolygon>]))
+        const line = lineString(lineInProgress)
+        const bufferedLine = buffer(line, 0.01, { units: 'meters', steps: 1 }) as Feature<Polygon | MultiPolygon>
+        const split = difference(featureCollection([targetPoly, { ...bufferedLine, geometry: onTurnOf(bufferedLine.geometry, line.geometry) }]))
         if (!split?.geometry) throw new Error('Failed to slice shape: result is empty')
         geometry = split.geometry
       }
