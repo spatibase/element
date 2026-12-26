@@ -1,5 +1,5 @@
 import type { GeoJSONFeature } from '../types/geojson'
-import { withXY } from './positions'
+import { insertedPosition, withXY } from './positions'
 
 /** Stable string key for exact coordinate matching. */
 function coordKey(coord: [number, number]): string {
@@ -155,25 +155,25 @@ export function applyTopoMove(
 }
 
 /**
- * Apply a vertex insertion on a shared edge in a neighbor feature.
- * Returns a new geometry object.
+ * Apply a vertex insertion on a shared edge in a neighbor feature. In a 3D ring the new vertex gets
+ * the mean altitude of the edge's ends. Returns a new geometry object.
  */
 export function applyTopoInsert(
   geometry: GeoJSONFeature['geometry'],
   edgeNeighbor: SharedEdgeNeighbor,
   newCoord: [number, number]
 ): GeoJSONFeature['geometry'] {
+  const insert = (ring: [number, number][], after: number) =>
+    ring.splice(after + 1, 0, insertedPosition(ring[after], ring[after + 1], newCoord))
   if (geometry.type === 'Polygon') {
     const rings = (geometry.coordinates as [number, number][][]).map(r => [...r])
-    rings[edgeNeighbor.ringIndex].splice(edgeNeighbor.afterVertexIndex + 1, 0, newCoord)
+    insert(rings[edgeNeighbor.ringIndex], edgeNeighbor.afterVertexIndex)
     return { type: 'Polygon', coordinates: rings }
   } else if (geometry.type === 'MultiPolygon') {
     const polygons = (geometry.coordinates as [number, number][][][]).map(
       p => p.map(r => [...r])
     )
-    polygons[edgeNeighbor.polygonIndex][edgeNeighbor.ringIndex].splice(
-      edgeNeighbor.afterVertexIndex + 1, 0, newCoord
-    )
+    insert(polygons[edgeNeighbor.polygonIndex][edgeNeighbor.ringIndex], edgeNeighbor.afterVertexIndex)
     return { type: 'MultiPolygon', coordinates: polygons }
   }
   return geometry
@@ -181,7 +181,7 @@ export function applyTopoInsert(
 
 /**
  * Remove all vertices at a given coordinate from a neighbor feature.
- * Returns null if removal would leave a ring with < 3 unique vertices.
+ * Returns null if removal would leave a ring (the outline or a hole) with < 3 unique vertices.
  */
 export function applyTopoDelete(
   geometry: GeoJSONFeature['geometry'],
@@ -197,7 +197,7 @@ export function applyTopoDelete(
       }
       return filtered
     })
-    if (rings[0].length < 4) return null
+    if (rings.some((r) => r.length < 4)) return null
     return { type: 'Polygon', coordinates: rings }
   } else if (geometry.type === 'MultiPolygon') {
     const polygons = (geometry.coordinates as [number, number][][][]).map(
@@ -209,9 +209,7 @@ export function applyTopoDelete(
         return filtered
       })
     )
-    for (const poly of polygons) {
-      if (poly[0].length < 4) return null
-    }
+    if (polygons.some((poly) => poly.some((r) => r.length < 4))) return null
     return { type: 'MultiPolygon', coordinates: polygons }
   }
   return geometry
@@ -279,13 +277,17 @@ export function commitTopoInsert(
 ): TopoUpdate[] {
   const out: TopoUpdate[] = []
   const edgeNeighbors = findSharedEdgeNeighbors(features, sourceFeatureId, edgeStart, edgeEnd)
+  // A neighbour can have the edge more than once (two parts, or its outline and a hole): each
+  // insertion builds on the one before. From the end, so earlier indices in a ring stay right.
+  const geoms = new Map<string, GeoJSONFeature['geometry']>()
   const featMap = new Map(features.map(f => [f.id, f]))
-  for (const en of edgeNeighbors) {
-    const nf = featMap.get(en.featureId)
-    if (!nf) continue
-    const geometry = applyTopoInsert(nf.geometry, en, newCoord)
-    out.push({ id: en.featureId, patch: neighbourPatch(nf, geometry) })
-    onUpdate?.(en.featureId, geometry)
+  for (const en of edgeNeighbors.reverse()) {
+    const geometry = geoms.get(en.featureId) ?? featMap.get(en.featureId)?.geometry
+    if (geometry) geoms.set(en.featureId, applyTopoInsert(geometry, en, newCoord))
+  }
+  for (const [id, geometry] of geoms) {
+    out.push({ id, patch: neighbourPatch(featMap.get(id)!, geometry) })
+    onUpdate?.(id, geometry)
   }
   return out
 }

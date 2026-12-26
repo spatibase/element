@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **Topological editing keeps neighbours intact.** Deleting a shared point could leave a neighbour's hole with two points, which is invalid GeoJSON; the neighbour now stays as it is then. A point added to a shared edge now reaches every part of a neighbour that has the edge, and gets an altitude when the neighbour has altitudes.
+
 ---
 
 ## [0.4.0] — 2026-11-24
