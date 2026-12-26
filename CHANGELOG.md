@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **Several selected features land where you drop them on Leaflet.** Dragging a multi-selection (or Alt-dragging a copy of it) up or down moved it too far when you let go, more so the further you are from the equator: about half as far again in Paris. The shapes now stay exactly where the preview showed them.
+
 ---
 
 ## [0.4.0] — 2026-11-24

@@ -194,9 +194,11 @@ export default function FeatureInteractionLayer({ renderer: rendererMode = 'canv
     setMultiDragDelta(null)
     interaction.markDragEnd()
     const byId = new Map(dataStore.getState().features.map((f) => [f.id, f]))
+    // MultiDragHandler's delta is projected in 'visual' mode, like the live preview's.
+    const visual = dataStore.getState().geometryMode === 'visual'
     const moved = dataStore.getState().selectedIds.flatMap((id) => {
       const f = byId.get(id)
-      return f ? [{ id, geometry: offsetGeometry(f.geometry, delta, false) }] : []
+      return f ? [{ id, geometry: offsetGeometry(f.geometry, delta, visual) }] : []
     })
     if (isDuplicate) {
       dataStore.getState().duplicateFeaturesAtPosition(moved.map(({ id, geometry }) => ({ sourceId: id, geometry })))
