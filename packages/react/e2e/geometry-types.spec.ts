@@ -32,7 +32,10 @@ test.describe('geometryTypes=Point', () => {
     expect(await page.evaluate(() => window.__elementEditorRef!.setTool('point'))).toBe(true)
   })
 
-  test('pasting a polygon is refused with a toast and adds nothing', async ({ page }) => {
+  test('pasting a polygon is refused with a toast and adds nothing', async ({ page, context }) => {
+    // Copy writes the system clipboard, which a paste reads first. Without the grant the write is
+    // refused and GeoJSON an earlier test left there (same browser) is pasted instead.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     // A polygon that got in before the restriction (put straight into the store), then copy and paste.
     await page.evaluate((f) => {
       const h = window.__elementEditorTest!
@@ -43,6 +46,7 @@ test.describe('geometryTypes=Point', () => {
     await page.evaluate(() => window.__elementEditorTest!.dataStore.getState().selectFeature('poly'))
     await expect.poll(() => page.evaluate(() => window.__elementEditorTest!.dataStore.getState().selectedIds)).toEqual(['poly'])
     await page.keyboard.press('ControlOrMeta+c')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('A polygon')
     await page.keyboard.press('ControlOrMeta+v')
     await expect(page.getByText("Polygon isn't allowed here: this editor accepts only Point.").first()).toBeVisible({ timeout: 10_000 })
     expect(await featureCount(page)).toBe(1)

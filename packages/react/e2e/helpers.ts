@@ -70,6 +70,22 @@ export function screenPoint(page: Page, lng: number, lat: number): Promise<{ x: 
 }
 
 /**
+ * Wait until a feature (or a completed measurement) is drawn under a page point. MapLibre cuts its
+ * sources into tiles in a worker and hit-tests what is drawn, so on a busy machine a click right
+ * after a commit or a selection change can come first and land on "empty map". Leaflet hit-tests
+ * the geometry itself: nothing to wait for.
+ */
+export async function waitForDrawnAt(page: Page, x: number, y: number, what: 'feature' | 'measurement' = 'feature') {
+  await expect.poll(() => page.evaluate(([x, y, what]) => {
+    const m = window.__elementEditorTest!.map
+    if (!('queryRenderedFeatures' in m)) return true
+    const r = m.getContainer().getBoundingClientRect()
+    return m.queryRenderedFeatures([x - r.left, y - r.top]).some((f) =>
+      what === 'feature' ? f.source === 'elm-features' : f.layer.id.startsWith('elm-measure-hit'))
+  }, [x, y, what] as const), { message: `${what} drawn at ${x}, ${y}`, timeout: 10_000 }).toBe(true)
+}
+
+/**
  * In vertex edit, hover the middle of the first feature's first edge so its midpoint marker shows
  * (both engines show only the hovered edge's midpoint), and return the marker's centre.
  */

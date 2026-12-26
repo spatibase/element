@@ -9,8 +9,9 @@ import { test, expect, MAP, type Page } from './fixtures'
 import { waitForMap, storeCaller } from './helpers'
 
 const INSPECTOR = '[aria-label="GeoJSON inspector"]'
-// The 'Desktop Chrome' device reports Windows, so CodeMirror's Mod is Ctrl even on a Mac host.
-const MOD = 'Control'
+// CodeMirror's Mod goes by navigator.platform, which stays the host's (the 'Desktop Chrome' device
+// changes the user agent only): Cmd on a Mac, Ctrl elsewhere.
+const MOD = 'ControlOrMeta'
 const docText = (page: Page) => page.evaluate(() => (document.querySelector('.cm-content') as any).cmTile.view.state.doc.toString() as string)
 
 async function setup(page: Page, docked: '0' | '1') {
