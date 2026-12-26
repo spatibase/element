@@ -6,6 +6,10 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **Backspace while cutting a hole, slicing or measuring only takes back the last point.** It also deleted the selected feature. The same goes for Delete, and for deleting a selected measurement.
+
 ---
 
 ## [0.4.0] — 2026-11-24

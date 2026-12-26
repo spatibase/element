@@ -582,6 +582,13 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
       if (ids.length === 0) return
       if (inInput) return
       if (us.vertexEditActive) return
+      // While something is being drawn or measured the key belongs to the tool: the adapter's
+      // DrawingLayer takes back the last point or removes the selected measurement. Cut hole, slice
+      // and measure keep the selection, so it must not be deleted here. The order of the two
+      // listeners isn't fixed: `defaultPrevented` means DrawingLayer already ran.
+      if (e.defaultPrevented) return
+      if (us.lineInProgress.length > 0 || us.polygonInProgress.length > 0 || us.routeWaypoints.length > 0
+        || us.measurePoints.length > 0 || us.selectedMeasurementId) return
 
       const count = ids.length
       const feature = count === 1 ? ds.features.find((f) => f.id === ids[0]) : null
