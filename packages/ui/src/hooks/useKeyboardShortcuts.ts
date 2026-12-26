@@ -115,6 +115,20 @@ function isToolKeyForScope(e: KeyboardEvent, scope: ShortcutScope | undefined, i
   return true
 }
 
+/** Controls that Space or Enter activates. Checkboxes and fields are inputs, which every handler already leaves alone. */
+const ACTIVATED_BY_KEY = 'button, a[href], select, summary, [role="button"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="tab"], [role="option"]'
+
+/**
+ * True when Space / Enter belongs to the control under the keyboard focus rather than to the map:
+ * a button or link reached with the keyboard (`:focus-visible`), or a data grid cell. A tool button
+ * that only kept the focus after a mouse click doesn't count, so Space still pans with a tool on.
+ */
+export function isKeyForFocusedControl(e: KeyboardEvent): boolean {
+  const t = e.target
+  if (!(t instanceof Element)) return false
+  return !!t.closest('[role="grid"], [role="treegrid"]') || !!t.closest(ACTIVATED_BY_KEY)?.matches(':focus-visible')
+}
+
 /**
  * Like `useIsEventForEditor`, for the keys that drive an active tool
  * (Escape, Backspace, Delete): true while this editor has a tool on, even

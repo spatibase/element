@@ -265,7 +265,8 @@ export function VertexEditor({
   useEffect(() => {
     if (selectedIndices.length === 0 || readonly) return
     function handleKey(e: KeyboardEvent) {
-      if (document.activeElement?.tagName === 'INPUT') return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       if (!isForThisEditor(e)) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
