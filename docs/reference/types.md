@@ -46,7 +46,7 @@ interface FeatureCollection {
 ```ts
 interface GeoJSONFeature {
   type: 'Feature'
-  id: string                       // UUID; always present
+  id: string                       // always present; a UUID for new features
   geometry: Geometry
   properties: Record<string, unknown>
   schemaId?: string                // RFC 7946 §6.1 — links feature to a Schema
@@ -57,7 +57,7 @@ interface GeoJSONFeature {
 }
 ```
 
-`id` is required and always a string UUID. New features get one via `crypto.randomUUID()`.
+`id` is required and always a string. New features get a UUID via `crypto.randomUUID()`; ids in the data you load are kept (a number becomes a string).
 
 > **Warning:** Do not strip `_drawType` when round-tripping feature data through a backend. Element uses it to warn before an edit turns a circle (64-sided polygon approximation), rectangle or route (road-network alignment) into a plain polygon or line; the first committed point change removes it. It is a valid RFC 7946 §6.1 extension member — any compliant GeoJSON consumer must preserve unknown members.
 
@@ -500,7 +500,7 @@ interface DataStore {
 }
 ```
 
-The undo stack holds up to 25 snapshots of features, groups and schemas, so schema edits (add, rename, delete schema; add, edit, remove field) undo too. Repeated edits of the same field property within a second (typing a Min value) share one step. `updateFeature` pushes one step when `properties` or `schemaId` actually change (no-op edits push nothing; same-feature, same-keys edits within a second, such as typing a map label, share one step). It never pushes for `hidden` (view state) or for updates that include `geometry`: geometry callers take their own snapshot (`takeSnapshot()` or at drag start), so a geometry + properties update is one step. `updateFeatures` applies the same rule to a whole batch as one step: it pushes once when any patch changes `properties` or `schemaId` without `geometry`. Undo and redo clear `selectedIds`.
+The undo stack holds up to 25 snapshots of features, groups and schemas, so schema edits (add, rename, delete schema; add, edit, remove field) undo too. Repeated edits of the same field property within a second (typing a Min value) share one step. `updateFeature` pushes one step when `properties` or `schemaId` actually change (no-op edits push nothing; same-feature, same-keys edits within a second, such as typing a map label, share one step). It never pushes for `hidden` (view state) or for updates that include `geometry`: geometry callers take their own snapshot (`takeSnapshot()` or at drag start), so a geometry + properties update is one step. `updateFeatures` applies the same rule to a whole batch as one step: it pushes once when any patch changes `properties` or `schemaId` without `geometry`. Undo and redo keep the selection for the features that still exist.
 
 ## `UIStore`
 
