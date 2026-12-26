@@ -314,7 +314,7 @@ The picker doesn't draw — it imports. Click anywhere on the map and Element fi
 **Constraints:**
 
 - The search radius scales with zoom: 80 m at z18, 150 m at z17, 250 m at z16, 400 m at z15.
-- The Overpass fallback uses the public Overpass API, which is often at capacity. Element retries a busy or rate-limited server (502/503/504/429) twice (1 s, then 2.5 s, or the server's `Retry-After` up to 10 s) before showing "Map data server is busy" / "Too many requests". Each attempt times out after 15 s ("took too long"); a network error isn't retried. `Escape` cancels a lookup in progress. Heavy production use should point at your own instance, per editor:
+- The Overpass fallback uses the public Overpass API, which is often at capacity. Element retries a busy or rate-limited server (502/503/504/429) twice (1 s, then 2.5 s, or the server's `Retry-After` up to 10 s) before showing "Map data server is busy" / "Too many requests". Each attempt times out after 15 s ("took too long"; the same if the server stops the query itself); a network error isn't retried. `Escape` cancels a lookup in progress. Heavy production use should point at your own instance, per editor:
 
   ```tsx
   <ElementEditor

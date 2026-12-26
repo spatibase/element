@@ -99,89 +99,75 @@ function wayToResult(el: OverpassElement): OverpassResult | null {
   return buildResult(el.id, el.tags ?? {}, [nodesToRing(el.geometry)])
 }
 
-function relationToResult(el: OverpassElement): OverpassResult | null {
-  if (!el.members) return null
-
-  const outerRings: [number, number][][] = []
-  const innerRings: [number, number][][] = []
-
-  for (const member of el.members) {
-    if (member.type !== 'way' || !member.geometry || member.geometry.length < 2) continue
-    const ring = nodesToRing(member.geometry)
-    if (ring.length < 4) continue
-    if (member.role === 'outer') outerRings.push(ring)
-    else if (member.role === 'inner') innerRings.push(ring)
+/** One result per outer part of a multipolygon relation (each with its own holes), largest first. */
+function relationToResults(el: OverpassElement): OverpassResult[] {
+  const ringsOf = (role: string) => assembleRings((el.members ?? [])
+    .filter((m) => m.type === 'way' && m.role === role && m.geometry)
+    .map((m) => m.geometry!.map((n): [number, number] => [n.lon, n.lat])))
+  const parts = ringsOf('outer')
+    .map((outer) => ({ polygon: turfPolygon([outer]), rings: [outer] }))
+    .sort((a, b) => area(a.polygon) - area(b.polygon))
+  for (const hole of ringsOf('inner')) {
+    // The smallest part around it: a part can lie in a hole of a larger one (an island in a lake).
+    // A hole can touch its outline, so any one vertex strictly inside decides.
+    parts.find(({ polygon }) => hole.some((p) => booleanPointInPolygon(p, polygon, { ignoreBoundary: true })))?.rings.push(hole)
   }
-
-  // Merge split outer segments (ways split at intersections)
-  const mergedOuter = outerRings.length === 1 ? outerRings[0]
-    : outerRings.length > 1 ? mergeOuterRings(outerRings)
-    : null
-  if (!mergedOuter || mergedOuter.length < 4) return null
-
-  return buildResult(el.id, el.tags ?? {}, [mergedOuter, ...innerRings])
+  return parts
+    .map(({ rings }) => buildResult(el.id, el.tags ?? {}, rings))
+    .filter((r): r is OverpassResult => r !== null)
+    .sort((a, b) => b.areaM2 - a.areaM2)
 }
 
-/** Merge multiple open way segments into a single closed ring. */
-function mergeOuterRings(segments: [number, number][][]): [number, number][] | null {
-  // Remove closing vertex from each segment (we'll re-close at the end)
-  const open = segments.map(seg => {
-    const s = [...seg]
-    if (s.length > 1 && s[0][0] === s[s.length - 1][0] && s[0][1] === s[s.length - 1][1]) s.pop()
-    return s
-  })
+const samePoint = (a: [number, number], b: [number, number]) => a[0] === b[0] && a[1] === b[1]
 
-  const result = [...open[0]]
-  const used = new Set([0])
-
-  for (let iter = 0; iter < open.length; iter++) {
-    const tail = result[result.length - 1]
-    let found = false
-    for (let i = 0; i < open.length; i++) {
-      if (used.has(i)) continue
-      const seg = open[i]
-      // Check if this segment connects to the tail (forward)
-      if (Math.abs(seg[0][0] - tail[0]) < 1e-7 && Math.abs(seg[0][1] - tail[1]) < 1e-7) {
-        result.push(...seg.slice(1))
-        used.add(i)
-        found = true
-        break
-      }
-      // Check reverse
-      if (Math.abs(seg[seg.length - 1][0] - tail[0]) < 1e-7 && Math.abs(seg[seg.length - 1][1] - tail[1]) < 1e-7) {
-        result.push(...[...seg].reverse().slice(1))
-        used.add(i)
-        found = true
-        break
-      }
+/**
+ * Joins ways end to end into closed rings. OSM splits a ring into any number of ways, in any order
+ * and direction, down to two points each. A ring with a way missing is closed with a straight line.
+ */
+function assembleRings(ways: [number, number][][]): [number, number][][] {
+  const isRing = (w: [number, number][]) => samePoint(w[0], w[w.length - 1])
+  const usable = ways.filter((w) => w.length >= 2)
+  // Whole rings stay out of the joining: one can touch an open way's end.
+  const rings = usable.filter((w) => isRing(w) && w.length >= 4)
+  const rest = usable.filter((w) => !isRing(w))
+  while (rest.length) {
+    let ring = [...rest.shift()!]
+    let turned = false
+    while (!isRing(ring)) {
+      const tail = ring[ring.length - 1]
+      const i = rest.findIndex((w) => samePoint(w[0], tail) || samePoint(w[w.length - 1], tail))
+      if (i >= 0) {
+        const [next] = rest.splice(i, 1)
+        ring.push(...(samePoint(next[0], tail) ? next : [...next].reverse()).slice(1))
+      } else if (!turned) {
+        ring = ring.reverse() // nothing continues this end: grow the other one
+        turned = true
+      } else break
     }
-    if (!found) break
+    if (!isRing(ring)) ring.push(ring[0])
+    if (ring.length >= 4) rings.push(ring)
   }
-
-  // Close the ring
-  if (result.length >= 3) {
-    const first = result[0], last = result[result.length - 1]
-    if (first[0] !== last[0] || first[1] !== last[1]) result.push(first)
-  }
-
-  return result.length >= 4 ? result : null
+  return rings
 }
 
 // --- Cache + debounce ---
+
+/** One OSM object: its parts, largest first (a way has one, a multipolygon one per outer ring). */
+type FoundShape = OverpassResult[]
 
 let _cache: {
   endpoint: string
   lat: number
   lon: number
   radiusM: number
-  results: OverpassResult[]
+  results: FoundShape[]
 } | null = null
 
 /** In-flight requests keyed by location + radius, so a repeat click on the
  *  same spot joins the running request instead of firing another one. The
  *  request is aborted once every caller that joined with a signal aborted
  *  (a caller without a signal keeps it alive). */
-const _pending = new Map<string, { promise: Promise<OverpassResult[]>; controller: AbortController; callers: number }>()
+const _pending = new Map<string, { promise: Promise<FoundShape[]>; controller: AbortController; callers: number }>()
 
 /** ~11 m at 4 decimals — same granularity as the cache-reuse distance. */
 function pendingKey(endpoint: string, lat: number, lon: number, radiusM: number): string {
@@ -201,12 +187,13 @@ function withAbort<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   })
 }
 
-/** Only reuse cache if new click is very close to original center.
+/** Only reuse cache for the same search radius (it grows as the map zooms out) and if the new
+ *  click is very close to the original center.
  *  Using full radius would miss features near the new click but outside the old query. */
 const CACHE_REUSE_DISTANCE_M = 15
 
-function isWithinCachedRadius(endpoint: string, lat: number, lon: number): boolean {
-  if (!_cache || _cache.endpoint !== endpoint) return false
+function isCached(endpoint: string, lat: number, lon: number, radiusM: number): boolean {
+  if (!_cache || _cache.endpoint !== endpoint || _cache.radiusM !== radiusM) return false
   const d = distance(point([lon, lat]), point([_cache.lon, _cache.lat]), { units: 'meters' })
   return d <= CACHE_REUSE_DISTANCE_M
 }
@@ -230,8 +217,8 @@ export async function fetchOverpassFeatures(
   const signal = o.signal
   const endpoint = o.endpoint ?? OVERPASS_DEFAULTS.endpoint
   // Cache hit
-  if (isWithinCachedRadius(endpoint, lat, lon) && _cache) {
-    return filterAndSort(_cache.results, clickLngLat)
+  if (isCached(endpoint, lat, lon, radiusM) && _cache) {
+    return filterAndSort(partsFor(_cache.results, clickLngLat), clickLngLat)
   }
 
   if (signal?.aborted) throw abortError()
@@ -259,7 +246,7 @@ export async function fetchOverpassFeatures(
   }
   signal?.addEventListener('abort', leave, { once: true })
   try {
-    return filterAndSort(await withAbort(joined.promise, signal), clickLngLat)
+    return filterAndSort(partsFor(await withAbort(joined.promise, signal), clickLngLat), clickLngLat)
   } finally {
     signal?.removeEventListener('abort', leave)
   }
@@ -492,8 +479,17 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+interface OverpassResponse { elements?: OverpassElement[]; remark?: string }
+
+/** A query the server gave up on (its time or memory limit) also comes back as HTTP 200:
+ *  no elements, or only some, and a `remark` saying why. */
+function throwOnRuntimeError(remark: string | undefined): void {
+  if (!remark?.includes('runtime error')) return
+  throw new OverpassError(/timed out|timeout/i.test(remark) ? 'timeout' : 'busy', remark)
+}
+
 /** One POST with its own timeout (covering the body too), also cancelled by `signal`. */
-async function attempt(body: string, signal: AbortSignal, o: OverpassOptions): Promise<{ res: Response; data?: { elements?: OverpassElement[] } }> {
+async function attempt(body: string, signal: AbortSignal, o: OverpassOptions): Promise<{ res: Response; data?: OverpassResponse }> {
   const ctrl = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, o.timeoutMs ?? OVERPASS_DEFAULTS.timeoutMs)
@@ -519,14 +515,19 @@ async function attempt(body: string, signal: AbortSignal, o: OverpassOptions): P
   }
 }
 
-async function doFetch(lat: number, lon: number, radiusM: number, signal: AbortSignal, o: OverpassOptions): Promise<OverpassResult[]> {
+async function doFetch(lat: number, lon: number, radiusM: number, signal: AbortSignal, o: OverpassOptions): Promise<FoundShape[]> {
   const body = `data=${encodeURIComponent(buildOverpassQuery(lat, lon, radiusM))}`
   for (let i = 0; ; i++) {
     const { res, data } = await attempt(body, signal, o)
     if (res.ok) {
+      throwOnRuntimeError(data?.remark)
       return (data?.elements ?? [])
-        .map(el => el.type === 'way' ? wayToResult(el) : el.type === 'relation' ? relationToResult(el) : null)
-        .filter((r): r is OverpassResult => r !== null)
+        .map((el): FoundShape => {
+          if (el.type === 'relation') return relationToResults(el)
+          const way = el.type === 'way' ? wayToResult(el) : null
+          return way ? [way] : []
+        })
+        .filter(parts => parts.length > 0)
     }
     // Other statuses (bad query, 404 endpoint) won't change on retry.
     if (!RETRY_STATUS.has(res.status)) throw new OverpassError('network', `Overpass API error: ${res.status}`)
@@ -538,17 +539,23 @@ async function doFetch(lat: number, lon: number, radiusM: number, signal: AbortS
   }
 }
 
+const contains = (r: OverpassResult, pt: [number, number]) => {
+  try { return booleanPointInPolygon(point(pt), turfPolygon(r.geometry.coordinates)) }
+  catch { return false }
+}
+
+/** Each shape's part under the click, else its largest (as `tileCandidateResult` does for tiles). */
+function partsFor(shapes: FoundShape[], clickLngLat?: [number, number]): OverpassResult[] {
+  return shapes.map(parts => (clickLngLat && parts.find(p => contains(p, clickLngLat))) || parts[0])
+}
+
 function filterAndSort(
   results: OverpassResult[],
   clickLngLat?: [number, number]
 ): OverpassResult[] {
   if (clickLngLat && results.length > 0) {
     // Prefer polygons that contain the click point
-    const pt = point(clickLngLat)
-    const containing = results.filter(r => {
-      try { return booleanPointInPolygon(pt, turfPolygon(r.geometry.coordinates)) }
-      catch { return false }
-    })
+    const containing = results.filter(r => contains(r, clickLngLat))
     // If any contain the click, use those; otherwise return all nearby results
     if (containing.length > 0) return containing.sort((a, b) => a.areaM2 - b.areaM2)
   }

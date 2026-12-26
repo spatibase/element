@@ -52,7 +52,6 @@ export function useNominatim(query: string): UseNominatimReturn {
   const [results, setResults] = useState<NominatimResult[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // The dropdown shows the error inline, so it goes to onError quietly (no toast).
   const emit = useContext(EventContext)?.emit
@@ -81,12 +80,12 @@ export function useNominatim(query: string): UseNominatimReturn {
 
     // Debounce
     if (timerRef.current) clearTimeout(timerRef.current)
+    // Belongs to this query: aborted as soon as the query changes, so a late answer sets nothing.
+    const controller = new AbortController()
+    const { signal } = controller
     const run = async () => {
       pendingRef.current = null
       if (timerRef.current) clearTimeout(timerRef.current)
-      // Cancel any in-flight request
-      abortRef.current?.abort()
-      abortRef.current = new AbortController()
 
       try {
         const { nominatim, fetch: f = fetch } = netRef.current
@@ -100,9 +99,10 @@ export function useNominatim(query: string): UseNominatimReturn {
           ...(service.email && { email: service.email }),
         })
         const url = service.url ?? NOMINATIM_URL
-        const res = await f(`${url}${url.includes('?') ? '&' : '?'}${params}`, { signal: abortRef.current.signal })
+        const res = await f(`${url}${url.includes('?') ? '&' : '?'}${params}`, { signal })
         if (!res.ok) throw searchHttpError(res.status)
         const data: NominatimResult[] = await res.json()
+        if (signal.aborted) return
         const seenName = new Set<string>()
         const seenCoords = new Set<string>()
         const deduped = data.filter(r => {
@@ -115,13 +115,13 @@ export function useNominatim(query: string): UseNominatimReturn {
         setResults(deduped)
         setError(null)
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return // stale request — ignore
+        if (signal.aborted) return // the query changed: a newer search owns the state
         const e = searchError(err)
         setError(e.message)
         emitRef.current?.({ type: 'error', code: e.code, source: 'search', message: e.message, error: e, quiet: true })
         setResults([])
       } finally {
-        setLoading(false)
+        if (!signal.aborted) setLoading(false)
       }
     }
     pendingRef.current = run
@@ -130,16 +130,9 @@ export function useNominatim(query: string): UseNominatimReturn {
     return () => {
       pendingRef.current = null
       if (timerRef.current) clearTimeout(timerRef.current)
+      controller.abort()
     }
   }, [query])
-
-  // Abort on unmount
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort()
-      if (timerRef.current) clearTimeout(timerRef.current)
-    }
-  }, [])
 
   const flush = useCallback(() => { pendingRef.current?.() }, [])
 

@@ -6,6 +6,13 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Picker says when the map data server gave up.** When Overpass ran out of time or memory for a lookup, the Picker said "No features found here" and kept saying so on that spot. It now says the server took too long or is busy (`onError` gets `timeout` or `busy`), and the next click asks again.
+- **Zooming out and clicking the same spot again searches the wider area.** The Picker reused the result of the smaller search, so the middle of a large park could stay "No features found here".
+- **The Picker imports large OpenStreetMap areas in their real shape.** Areas that OpenStreetMap stores in pieces (forests, lakes, big parks) could come in with a corner cut off, with a hole in the wrong place, or as a different part than the one you clicked. This affects lookups through Overpass: always on Leaflet, and on MapLibre where the basemap's tiles have no shape.
+- **Search goes to the place you typed, even when an earlier answer is slow.** If you changed the text while a search was still running, its late answer could replace the new results, and Enter could go to the old place or do nothing. An answer to an older text is now dropped.
+
 ---
 
 ## [0.4.0] — 2026-11-24
