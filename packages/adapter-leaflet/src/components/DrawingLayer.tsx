@@ -2,7 +2,7 @@ import { useMap, useMapEvents } from 'react-leaflet'
 import { useCallback, useEffect, useRef } from 'react'
 import { useUIStore, useGeoStore } from '../store/StoreContext'
 import { useEmit, useIsEventForEditor, useIsToolKeyForEditor, useElementEditorConfig } from '@element-editor/ui'
-import { useRouting } from '@element-editor/ui/internal'
+import { useRouting, isKeyForFocusedControl } from '@element-editor/ui/internal'
 import { fetchRoute, type FetchRouteOptions } from '@element-editor/core'
 import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
 import { snapToAngle } from '../utils/snapping'
@@ -135,6 +135,7 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
       if (e.code === 'Space') {
         const target = e.target as Element
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || (target as HTMLElement).isContentEditable) return
+        if (isKeyForFocusedControl(e)) return // Space presses a focused button
         e.preventDefault() // prevent page scroll
         activateSpacePan()
         return

@@ -380,6 +380,22 @@ export const TransformControls = memo(function TransformControls() {
     cumulativeAngle.current = 0
   }, [selectionKey])
 
+  // The oriented box belongs to the geometries our own drag left behind. When something else
+  // changes them (undo, redo, the app), go back to the box computed from the features.
+  const boxGeometriesRef = useRef<ElementEditorGeom[]>([])
+  const selectedGeometries = () => {
+    const ds = dataStore.getState()
+    return ds.features.filter((f) => ds.selectedIds.includes(f.id)).map((f) => f.geometry)
+  }
+  useEffect(() => {
+    if (!orientedBbox) return
+    const now = selectedGeometries()
+    if (now.length === boxGeometriesRef.current.length && now.every((g, i) => g === boxGeometriesRef.current[i])) return
+    setOrientedBbox(null)
+    cumulativeAngle.current = 0
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [features, orientedBbox])
+
   const dragState = useRef<{
     type: 'rotate' | 'scale' | 'move'
     initialFeatures: Feature<Geometry>[]
@@ -518,6 +534,7 @@ export const TransformControls = memo(function TransformControls() {
 
       // Persist the oriented bbox so it stays rotated/scaled
       if (finalBbox) {
+        boxGeometriesRef.current = selectedGeometries()
         setOrientedBbox(finalBbox)
         if (wasRotation) {
           // Compute new cumulative angle from the bbox orientation

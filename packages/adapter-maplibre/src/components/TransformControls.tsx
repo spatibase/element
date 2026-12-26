@@ -518,6 +518,22 @@ export default function TransformControls({ map, features }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transformActive, selectionKey, orientedBbox, map])
 
+  // The oriented box belongs to the geometries our own drag left behind. When something else
+  // changes them (undo, redo, the app), go back to the box computed from the features.
+  const boxGeometriesRef = useRef<ElementEditorGeom[]>([])
+  useEffect(() => {
+    if (dragState.current || features.length === 0) return
+    const own = boxGeometriesRef.current
+    if (orientedBboxRef.current) {
+      if (features.length === own.length && features.every((f, i) => f.geometry === own[i])) return
+      cumulativeAngle.current = 0
+      setOrientedBbox(null) // rebuilds the markers
+      return
+    }
+    paintHandles(computeAxisAlignedBbox(features as unknown as Feature<Geometry>[]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [features])
+
   // ── Document-level mousemove / mouseup while a drag is active ──────────────
   useEffect(() => {
     function pixelToLngLat(e: { clientX: number; clientY: number }): [number, number] {
@@ -660,6 +676,8 @@ export default function TransformControls({ map, features }: Props) {
           const dy = e[1] - c[1]
           cumulativeAngle.current = Math.atan2(dy, dx) * (180 / Math.PI)
         }
+        const ids = new Set(featuresRef.current.map((f) => f.id))
+        boxGeometriesRef.current = dataStore.getState().features.filter((f) => ids.has(f.id)).map((f) => f.geometry)
         setOrientedBbox(finalBbox) // triggers marker rebuild
       }
     }

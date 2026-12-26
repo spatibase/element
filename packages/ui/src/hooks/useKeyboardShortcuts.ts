@@ -115,6 +115,20 @@ function isToolKeyForScope(e: KeyboardEvent, scope: ShortcutScope | undefined, i
   return true
 }
 
+/** Controls that Space or Enter activates. Checkboxes and fields are inputs, which every handler already leaves alone. */
+const ACTIVATED_BY_KEY = 'button, a[href], select, summary, [role="button"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="tab"], [role="option"]'
+
+/**
+ * True when Space / Enter belongs to the control under the keyboard focus rather than to the map:
+ * a button or link reached with the keyboard (`:focus-visible`), or a data grid cell. A tool button
+ * that only kept the focus after a mouse click doesn't count, so Space still pans with a tool on.
+ */
+export function isKeyForFocusedControl(e: KeyboardEvent): boolean {
+  const t = e.target
+  if (!(t instanceof Element)) return false
+  return !!t.closest('[role="grid"], [role="treegrid"]') || !!t.closest(ACTIVATED_BY_KEY)?.matches(':focus-visible')
+}
+
 /**
  * Like `useIsEventForEditor`, for the keys that drive an active tool
  * (Escape, Backspace, Delete): true while this editor has a tool on, even
@@ -478,7 +492,9 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
       //     should walk its own result buttons natively).
       const inSearchPopover = path.some((n) => n instanceof Element && n.hasAttribute('data-elm-search-open'))
       if (e.key === 'Tab' && !inInput && us.dialogState.type === 'closed' && !inSearchPopover && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const allFeatures = ds.features
+        // Hidden features (and those in a hidden group) are not on the map: step over them.
+        const hiddenGroups = new Set(ds.groups.filter((g) => g.hidden).map((g) => g.id))
+        const allFeatures = ds.features.filter((f) => !f.hidden && !(f.groupId && hiddenGroups.has(f.groupId)))
         if (allFeatures.length === 0) return
         e.preventDefault()
 
@@ -582,6 +598,13 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
       if (ids.length === 0) return
       if (inInput) return
       if (us.vertexEditActive) return
+      // While something is being drawn or measured the key belongs to the tool: the adapter's
+      // DrawingLayer takes back the last point or removes the selected measurement. Cut hole, slice
+      // and measure keep the selection, so it must not be deleted here. The order of the two
+      // listeners isn't fixed: `defaultPrevented` means DrawingLayer already ran.
+      if (e.defaultPrevented) return
+      if (us.lineInProgress.length > 0 || us.polygonInProgress.length > 0 || us.routeWaypoints.length > 0
+        || us.measurePoints.length > 0 || us.selectedMeasurementId) return
 
       const count = ids.length
       const feature = count === 1 ? ds.features.find((f) => f.id === ids[0]) : null

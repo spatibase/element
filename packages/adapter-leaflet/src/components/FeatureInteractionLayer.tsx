@@ -2,7 +2,7 @@ import { useDataStore, useUIStore, useGeoStore } from '../store/StoreContext'
 import { getGeometryBBox, getFeatureBBox, type GeoJSONFeature } from '@element-editor/core'
 import { offsetGeometry, commitTopoDelete, rdp, fitPadding, vertexEditNotice, vertexEditPatch } from '@element-editor/core/internal'
 import { FeatureMapContextMenu, type FeatureContextMenuData } from '@element-editor/ui'
-import { useContextMenu } from '@element-editor/ui/internal'
+import { useContextMenu, isKeyForFocusedControl } from '@element-editor/ui/internal'
 import { useMap, useMapEvents } from 'react-leaflet'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useEmit, useIsEventForEditor, useAccentPalette, useElementEditorConfig, VertexSelectionBar } from '@element-editor/ui'
@@ -359,6 +359,8 @@ export default function FeatureInteractionLayer({ renderer: rendererMode = 'canv
       // handler can't defend itself. Let the input's bubble handler run.
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      // Nor from a button or link under the keyboard focus, or a table cell.
+      if (isKeyForFocusedControl(e)) return
       // Don't fire while drawing (Enter commits the shape in that flow).
       // One-shot tools and multi-click tools with nothing in progress fall
       // through to vertex-edit.

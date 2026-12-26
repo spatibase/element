@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEmit, useIsEventForEditor, useIsToolKeyForEditor, useElementEditorConfig } from '@element-editor/ui'
-import { useRouting } from '@element-editor/ui/internal'
+import { useRouting, isKeyForFocusedControl } from '@element-editor/ui/internal'
 import { useUIStore, useGeoStore } from '../store/StoreContext'
 import { fetchRoute, type FetchRouteOptions } from '@element-editor/core'
 import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
@@ -113,6 +113,7 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       if (e.code === 'Space') {
         const t = e.target as HTMLElement | null
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+        if (isKeyForFocusedControl(e)) return // Space presses a focused button
         e.preventDefault() // prevent page scroll
         if (uiStore.getState().editingMode !== 'none') activateSpacePan()
         return

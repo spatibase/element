@@ -144,6 +144,9 @@ export default function FeatureInteractionLayer({ map }: Props) {
   // ref.getVertexEdit / onVertexEditChange report it.
   useEffect(() => {
     const us = uiStore.getState()
+    // A second feature joined the selection (Shift+click, select all): there is no single
+    // feature to edit any more. Leave point editing, as on Leaflet, so a drag moves them.
+    if (us.vertexEditFeatureId && selectedIds.length > 1) { us.setVertexEditFeature(null); return }
     if (us.vertexEditFeatureId && selectedIds.length === 1 && selectedIds[0] !== us.vertexEditFeatureId) {
       us.setVertexEditFeature(selectedIds[0])
     }
