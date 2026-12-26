@@ -10,6 +10,7 @@ What changed in Element, release by release, and what it means for you and the p
 
 - **Renaming a schema field no longer loses values.** Features without a `schemaId` (plain imported GeoJSON, "Center point" points) follow the first schema, but renaming one of its fields left their values under the old key, so the field looked empty. And giving a new field the name of a property that features already have (imported, or from a field you removed earlier) replaced those values with blanks; now the field shows them.
 - **The `schema` prop works together with `initialData`.** Loading `initialData` replaced the editor's schemas, so your schema disappeared unless the data carried it in `metadata.schemas`. It is now added after the load too; a schema with the same `id` in the data still wins.
+- **Deleting a group with its features also clears them from the selection.** They stayed selected, so the editing toolbar kept offering actions for shapes that were gone, `onSelectionChange` didn't fire, `ref.getSelection()` returned their ids, and pressing `Delete` afterwards reported deleting them again and added an empty undo step.
 
 ---
 

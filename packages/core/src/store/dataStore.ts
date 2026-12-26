@@ -1219,6 +1219,7 @@ export const createDataStore = (options?: DataStoreOptions) => {
         redoStack: [],
         groups: state.groups.filter((g) => g.id !== id),
         features,
+        selectedIds: keepExisting(state.selectedIds, features), // deleted features leave the selection
         // The selected group just stopped existing — drop the highlight.
         selectedGroupId: state.selectedGroupId === id ? null : state.selectedGroupId,
         lastActiveGroupId: state.lastActiveGroupId === id ? null : state.lastActiveGroupId,
