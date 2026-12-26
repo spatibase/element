@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { getFeatureCollectionBBox, isGeometry, ElementEditorError, subscribeToDataChanges, validateFeature } from '@element-editor/core'
 import { canVertexEdit, normalizeFlyToTarget, warnOnce } from '@element-editor/core/internal'
 import type { DataChangeCallbacks, DataStore, CoordinateOptions, EditingMode, FeatureCollection, FeatureCollectionInput, FeaturePatch, FlyToOptions, GeoJSONFeature, GeoJSONFeatureInput, GeometryType, Schema } from '@element-editor/core'
@@ -509,13 +509,17 @@ export function useAdapterControls<TMap = unknown>(opts: UseAdapterControlsOptio
 
   // Schema — append once on mount (and on subsequent prop changes if id is new).
   // Idempotent by `schema.id` so the same object passed across renders is a no-op.
-  useEffect(() => {
+  const schemaRef = useRef(schema)
+  schemaRef.current = schema
+  const addSchemaProp = useCallback(() => {
+    const schema = schemaRef.current
     if (!schema) return
     dataStore.setState((s) => {
       if (s.schemas.find((ex) => ex.id === schema.id)) return s
       return { schemas: [...s.schemas, schema] }
     })
-  }, [schema, dataStore])
+  }, [dataStore])
+  useEffect(addSchemaProp, [schema, addSchemaProp])
 
   /** Features skipped by a load whose result the caller never sees (`initialData`, `setFeatureCollection`). */
   const reportSkipped = (what: string, skipped: number) => {
@@ -541,6 +545,7 @@ export function useAdapterControls<TMap = unknown>(opts: UseAdapterControlsOptio
     silentRef.current = true
     try {
       const { skipped } = dataStore.getState().importGeoJSON(fc, 'replace', { undoable: false })
+      addSchemaProp() // the load replaced the schemas, the `schema` prop's included
       silentRef.current = false
       reportSkipped('initialData', skipped)
       loadedRef.current = dataStore.getState().features.length > 0

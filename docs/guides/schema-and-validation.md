@@ -16,7 +16,7 @@ Each feature carries a `schemaId` that links it to a schema definition. When the
 
 ## Defining a schema via props
 
-Pass a `Schema` object to the `schema` prop of `@element-editor/react`. This becomes the default schema — the one applied to new features automatically.
+Pass a `Schema` object to the `schema` prop of `@element-editor/react`. It is added after the built-in schemas ("Default", "Boundaries"), and users can pick it for a feature in the property panel. Features without a `schemaId`, and new features until the user has picked another schema, follow the **first** schema. To make yours the first, load it through `initialData.metadata.schemas`, as in [Passing schemas with adapters](#passing-schemas-with-adapters).
 
 ```tsx
 import { ElementEditor } from '@element-editor/react'
@@ -65,9 +65,9 @@ If a schema with the same `id` already exists in `initialData`, the prop is igno
 
 ## Multiple schemas
 
-The `schema` prop sets the default schema. Users can define additional schemas via the schema editor — open it with the `S` key or the schema button (bottom left by default). All schemas travel with the `FeatureCollection` in the `metadata.schemas` array.
+The `schema` prop adds one schema. Users can define additional schemas via the schema editor — open it with the `S` key or the schema button (bottom left by default). All schemas travel with the `FeatureCollection` in the `metadata.schemas` array.
 
-Each new feature is assigned the default schema when it is created. The user can change a feature's schema from the property panel.
+Each new feature is assigned the schema last picked in the property panel, or the first one. The user can change a feature's schema from the property panel.
 
 ---
 
@@ -132,7 +132,7 @@ import type { FeatureCollection } from '@element-editor/react'
     // errors: Record<featureId, string[]>
     // Keys are feature IDs, values are arrays of error messages
     console.log('Validation failed:', errors)
-    // Example: { "f1a2b3c4": ["Name is required"] }
+    // Example: { "f1a2b3c4": ["Missing required property: Name"] }
   }}
   onSubmit={(data: FeatureCollection) => {
     // Only reached when every required field on every feature passes validation

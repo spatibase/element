@@ -103,6 +103,16 @@ function patchFeature(schemas: Schema[], prev: GeoJSONFeature, updates: StoreFea
   return next
 }
 
+/**
+ * Whether a feature follows the schema `schemaId`, as `getSchemaForFeature` resolves it: a missing
+ * `schemaId`, or one that names no schema, means the first schema.
+ */
+function followsSchema(schemas: Schema[], schemaId: string): (f: GeoJSONFeature) => boolean {
+  const known = new Set(schemas.map((s) => s.id))
+  const first = schemas[0]?.id
+  return (f) => (f.schemaId && known.has(f.schemaId) ? f.schemaId : first) === schemaId
+}
+
 /** The data keys (`schemaId`, property names) `updates` changes on `prev` — what makes an edit undoable. */
 function dataKeysChanged(prev: GeoJSONFeature, updates: FeaturePatch): string[] {
   const changed: string[] = []
@@ -1209,6 +1219,7 @@ export const createDataStore = (options?: DataStoreOptions) => {
         redoStack: [],
         groups: state.groups.filter((g) => g.id !== id),
         features,
+        selectedIds: keepExisting(state.selectedIds, features), // deleted features leave the selection
         // The selected group just stopped existing — drop the highlight.
         selectedGroupId: state.selectedGroupId === id ? null : state.selectedGroupId,
         lastActiveGroupId: state.lastActiveGroupId === id ? null : state.lastActiveGroupId,
@@ -1363,32 +1374,37 @@ export const createDataStore = (options?: DataStoreOptions) => {
     }),
 
   addSchemaField: (schemaId, field) =>
-    set((state) => ({
-      ...pushUndo(state),
-      schemas: state.schemas.map((s) =>
-        s.id === schemaId ? { ...s, fields: [...s.fields, field] } : s
-      ),
-      features: state.features.map((f) =>
-        f.schemaId === schemaId && f.properties[field.key] === undefined
-          ? { ...f, properties: { ...f.properties, [field.key]: '' } }
-          : f
-      ),
-    })),
+    set((state) => {
+      const follows = followsSchema(state.schemas, schemaId)
+      return {
+        ...pushUndo(state),
+        schemas: state.schemas.map((s) =>
+          s.id === schemaId ? { ...s, fields: [...s.fields, field] } : s
+        ),
+        features: state.features.map((f) =>
+          follows(f) && f.properties[field.key] === undefined
+            ? { ...f, properties: { ...f.properties, [field.key]: '' } }
+            : f
+        ),
+      }
+    }),
 
   updateSchemaField: (schemaId, key, updates) =>
     set((state) => {
       // If the key is changing, we must rename the property in all existing features
       // that use this schema to prevent their data from being orphaned.
       let features = state.features
-      if (updates.key && updates.key !== key) {
+      const newKey = updates.key
+      if (newKey && newKey !== key) {
+        const follows = followsSchema(state.schemas, schemaId)
         features = state.features.map(f => {
-          if (f.schemaId === schemaId) {
-            const newProps = { ...f.properties }
-            newProps[updates.key as string] = newProps[key] !== undefined ? newProps[key] : ''
-            delete newProps[key]
-            return { ...f, properties: newProps }
-          }
-          return f
+          if (!follows(f)) return f
+          const { [key]: value, ...properties } = f.properties
+          const empty = value === undefined || value === null || value === ''
+          // An empty field never overwrites a value already stored under the new key (imported, or
+          // left by a field removed earlier): it comes back instead.
+          if (!empty || properties[newKey] === undefined) properties[newKey] = value ?? ''
+          return { ...f, properties }
         })
       }
 
