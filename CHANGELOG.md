@@ -9,6 +9,7 @@ What changed in Element, release by release, and what it means for you and the p
 ### Fixed
 
 - **Buffer and Slice work at the 180th meridian.** Buffering a shape that touches, crosses or lies beyond the antimeridian (longitudes like `190`, after a drag into the next world copy) drew the result on the other side of the map or as a band around the world, and slicing such a shape always said "The line didn't cut the shape apart". Results now stay where the shape is.
+- **Cut hole says so when the hole misses the shape.** A hole drawn outside the selected area seemed to succeed: nothing changed on the map, but an undo step was added and a circle or rectangle lost its `_drawType`. Now nothing changes and an error says "The hole is outside the shape, so nothing changed. Draw it inside the shape."
 
 ---
 

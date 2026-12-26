@@ -70,7 +70,7 @@ RFC 7946 calls them "holes". We call them "intentional absences."
 3. Draw the hole shape inside the polygon. Use the same click-to-add-vertices workflow as the Area tool.
 4. Press `Enter` or double-click to commit.
 
-The original polygon is replaced with a `Polygon` containing an interior ring. This is valid RFC 7946 GeoJSON. You can add multiple holes to a single polygon by repeating the process.
+The original polygon is replaced with a `Polygon` containing an interior ring. This is valid RFC 7946 GeoJSON. You can add multiple holes to a single polygon by repeating the process. If the hole lies completely outside the shape, nothing changes and an error says "The hole is outside the shape, so nothing changed. Draw it inside the shape."
 
 **Output geometry:**
 
