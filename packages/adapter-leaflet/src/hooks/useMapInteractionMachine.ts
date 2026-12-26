@@ -84,6 +84,8 @@ export function useMapInteractionMachine(lockDoubleClickZoom: boolean): MapInter
 
   useMapEvents({
     mousedown: () => {
+      // A new press: the click that follows a drag isn't coming any more (a finger drag has none).
+      setSuppression({ suppressMapClick: false })
       setPhase('MouseDown')
     },
     mousemove: () => {

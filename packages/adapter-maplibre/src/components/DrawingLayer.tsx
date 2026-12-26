@@ -126,7 +126,12 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       }
       if (e.key === 'Enter') {
         const ui = uiStore.getState()
-        if (ui.editingMode === 'measure') { ui.completeMeasure(); return }
+        if (ui.editingMode === 'measure') {
+          // Handled, so the shortcut handler doesn't start point editing with it. A focused button or field keeps its Enter.
+          if (!(e.target as Element).closest?.('button, a[href], [role="button"], input, textarea, select, [contenteditable="true"]')) e.preventDefault()
+          ui.completeMeasure()
+          return
+        }
       }
       if (e.key === 'Backspace' || e.key === 'Delete') {
         const ui = uiStore.getState()

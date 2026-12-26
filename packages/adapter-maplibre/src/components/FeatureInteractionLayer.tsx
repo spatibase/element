@@ -658,7 +658,7 @@ export default function FeatureInteractionLayer({ map }: Props) {
           // synthesises (with metaKey/altKey already false because the user
           // released the modifier first) is suppressed by DrawingLayer.
           markModifierDragEnd()
-          dataStore.getState().takeSnapshot()
+          // Each commit below is its own undo step, and none when the features were deleted during the drag.
           if (dr.duplicate) {
             // Commit duplicates at the translated positions and clear the ghost source.
             const entries: { sourceId: string; geometry: GeoJSONFeature['geometry'] }[] = []
@@ -675,7 +675,7 @@ export default function FeatureInteractionLayer({ map }: Props) {
             dataStore.getState().updateFeatures(dr.featureIds.flatMap((id) => {
               const geom = liveGeomsRef.get(id)
               return geom ? [{ id, patch: { geometry: geom as unknown as GeoJSONFeature['geometry'] } }] : []
-            }))
+            }), { undoable: true })
           }
         }
       }
