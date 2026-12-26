@@ -50,6 +50,8 @@ Freehand drawing doesn't snap.
 
 Snap targets belonging to the feature currently being edited are excluded. This prevents a vertex from snapping to another vertex on the same polygon, which would cause accidental self-snapping during vertex edit.
 
+With [topological editing](./vertex-editing.md#topological-editing) on, a neighbour that moves along with the dragged point isn't a target either, so you can move a shared corner or edge by less than the snap radius.
+
 ---
 
 ## Visual indicator

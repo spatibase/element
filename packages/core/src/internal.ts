@@ -44,6 +44,7 @@ export { canProcessShape, isLineGeometryType, countShapeVertices } from './utils
 // Topology (shared vertices / edges)
 export {
   findTopologicalNeighbors,
+  findSharedEdgeNeighbors,
   groupNeighborsByFeature,
   applyTopoMove,
   commitTopoMove,
