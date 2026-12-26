@@ -117,4 +117,4 @@ Combine two or more selected features of the same geometry type into a single mu
 ### Notes
 
 - Merge collects the parts without dissolving shared borders. Overlapping polygons stay overlapping parts. To dissolve them into one outline, use **Union** in [Boolean operations](./boolean-operations.md).
-- The merge result is a single undo step.
+- The merge result is a single undo step. It is a plain shape: `_drawType` and a route's `properties._waypoints` are dropped.
