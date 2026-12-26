@@ -9,6 +9,8 @@ What changed in Element, release by release, and what it means for you and the p
 ### Fixed
 
 - **Several selected features land where you drop them on Leaflet.** Dragging a multi-selection (or Alt-dragging a copy of it) up or down moved it too far when you let go, more so the further you are from the equator: about half as far again in Paris. The shapes now stay exactly where the preview showed them.
+- **Editing the points of an area keeps its holes on Leaflet.** Moving, adding, deleting or simplifying points of an area with a hole removed the hole. It now stays, as it already did on MapLibre.
+- **A refused point delete no longer costs you an undo step on Leaflet.** When too few points would be left, nothing changes, and nothing is added to the undo history (or cleared from redo).
 
 ---
 

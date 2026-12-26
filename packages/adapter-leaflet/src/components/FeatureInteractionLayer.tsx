@@ -411,19 +411,19 @@ export default function FeatureInteractionLayer({ renderer: rendererMode = 'canv
 
   const handleDeleteSelected = useCallback(() => {
     if (!vertexEditFeature || selectedVertexIndices.length === 0 || readonly) return
-    dataStore.getState().takeSnapshot()
     const isPolygon = vertexEditFeature.geometry.type === 'Polygon'
     const selectedSet = new Set(selectedVertexIndices)
 
     if (isPolygon) {
-      const ring = (vertexEditFeature.geometry.coordinates as [number, number][][])[0]
+      const [ring, ...holes] = vertexEditFeature.geometry.coordinates as [number, number][][]
       const remaining = ring.slice(0, -1).filter((_, i) => !selectedSet.has(i))
       if (remaining.length < 3) {
         emit({ type: 'warning', message: 'Cannot delete: an area needs at least 3 points' })
         return
       }
       remaining.push(remaining[0]) // close ring
-      updateFeature(vertexEditFeature.id, vertexEditPatch(vertexEditFeature, { type: 'Polygon', coordinates: [remaining] }))
+      dataStore.getState().takeSnapshot()
+      updateFeature(vertexEditFeature.id, vertexEditPatch(vertexEditFeature, { type: 'Polygon', coordinates: [remaining, ...holes] }))
     } else {
       const coords = vertexEditFeature.geometry.coordinates as [number, number][]
       const remaining = coords.filter((_, i) => !selectedSet.has(i))
@@ -431,6 +431,7 @@ export default function FeatureInteractionLayer({ renderer: rendererMode = 'canv
         emit({ type: 'warning', message: 'Cannot delete: a line needs at least 2 points' })
         return
       }
+      dataStore.getState().takeSnapshot()
       updateFeature(vertexEditFeature.id, vertexEditPatch(vertexEditFeature, { type: 'LineString', coordinates: remaining }))
     }
     if (isPolygon && uiStore.getState().topoEditEnabled) {
@@ -475,7 +476,8 @@ export default function FeatureInteractionLayer({ renderer: rendererMode = 'canv
     dataStore.getState().takeSnapshot() // one undo step, as on MapLibre
     if (isPolygon) {
       const ring = [...newCoords, newCoords[0]]
-      updateFeature(vertexEditFeature.id, vertexEditPatch(vertexEditFeature, { type: 'Polygon', coordinates: [ring] }))
+      const holes = (vertexEditFeature.geometry.coordinates as [number, number][][]).slice(1)
+      updateFeature(vertexEditFeature.id, vertexEditPatch(vertexEditFeature, { type: 'Polygon', coordinates: [ring, ...holes] }))
 
       // Topo: remove simplified-away vertices from neighbors
       if (uiStore.getState().topoEditEnabled) {
