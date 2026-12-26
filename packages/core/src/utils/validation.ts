@@ -9,17 +9,23 @@ export interface ValidationResult {
   fixedFeature: GeoJSONFeature | null
 }
 
-function removeDuplicateConsecutive(coords: [number, number][]): [number, number][] {
+/** The same position, altitude and other extra members included: a vertical line has no duplicates. */
+function samePosition(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((n, i) => n === b[i])
+}
+
+/** Drops consecutive repeats; returns `coords` as is when fewer than `min` positions (what the type needs) would be left. */
+function removeDuplicateConsecutive(coords: [number, number][], min: number): [number, number][] {
   if (coords.length === 0) return []
   const result: [number, number][] = [coords[0]]
   for (let i = 1; i < coords.length; i++) {
     const prev = result[result.length - 1]
     const curr = coords[i]
-    if (prev[0] !== curr[0] || prev[1] !== curr[1]) {
+    if (!samePosition(prev, curr)) {
       result.push(curr)
     }
   }
-  return result
+  return result.length < min ? coords : result
 }
 
 function ensureClosed(ring: [number, number][]): [number, number][] {
@@ -34,7 +40,7 @@ function ensureClosed(ring: [number, number][]): [number, number][] {
 
 /** Dedupe + close a ring; returns the SAME array when nothing changed. */
 function fixRing(ring: [number, number][]): [number, number][] {
-  const fixed = ensureClosed(removeDuplicateConsecutive(ring))
+  const fixed = ensureClosed(removeDuplicateConsecutive(ring, 3))
   if (fixed.length !== ring.length) return fixed
   return fixed.every((c, i) => c === ring[i]) ? ring : fixed
 }
@@ -58,7 +64,7 @@ function checkGeometry(input: GeoJSONFeature['geometry']): GeomCheck {
   let geom = input
   // 1. Auto-fix duplicate vertices & unclosed rings
   if (geom.type === 'LineString') {
-    const dedup = removeDuplicateConsecutive(geom.coordinates as [number, number][])
+    const dedup = removeDuplicateConsecutive(geom.coordinates as [number, number][], 2)
     if (dedup.length !== geom.coordinates.length) geom = { ...geom, coordinates: dedup }
   } else if (geom.type === 'Polygon') {
     const rings = geom.coordinates as [number, number][][]
@@ -66,7 +72,7 @@ function checkGeometry(input: GeoJSONFeature['geometry']): GeomCheck {
     if (fixed !== rings) geom = { ...geom, coordinates: fixed }
   } else if (geom.type === 'MultiLineString') {
     const lines = geom.coordinates as [number, number][][]
-    const fixed = lines.map(removeDuplicateConsecutive)
+    const fixed = lines.map((l) => removeDuplicateConsecutive(l, 2))
     if (fixed.some((l, i) => l.length !== lines[i].length)) geom = { ...geom, coordinates: fixed }
   } else if (geom.type === 'MultiPolygon') {
     const polys = geom.coordinates as [number, number][][][]

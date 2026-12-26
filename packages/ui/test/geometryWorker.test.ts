@@ -361,3 +361,24 @@ describe('protocol', () => {
     expectValidPolygonal(g)
   })
 })
+
+// ─── the 180th meridian ───
+
+describe('buffer and slice at the antimeridian', () => {
+  const at = (x: number): Polygon => ({ type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] })
+  const lngRange = (g: Geometry) => {
+    const lngs = parts(g).flat(2).map((p) => p[0])
+    return [Math.min(...lngs), Math.max(...lngs)]
+  }
+
+  it.each([['touches 180', 179], ['crosses 180', 179.5], ['lies beyond 180', 190], ['lies beyond -180', -200]])('buffer of a shape that %s stays around it', (_name, x) => {
+    const [west, east] = lngRange(ok({ type: 'buffer', geometry: at(x), distance: 1000 }))
+    expect(west).toBeCloseTo(x - 0.009, 3)
+    expect(east).toBeCloseTo(x + 1.009, 3)
+  })
+
+  it('slice splits a shape beyond 180', () => {
+    const g = ok({ type: 'slice-shape', target: { type: 'Feature', properties: {}, geometry: at(190) }, line: [[190.5, -1], [190.5, 2]] })
+    expect(parts(g)).toHaveLength(2)
+  })
+})

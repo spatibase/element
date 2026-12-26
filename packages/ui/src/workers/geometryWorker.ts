@@ -7,6 +7,7 @@ import { polygonSmooth } from '@turf/polygon-smooth'
 import { featureCollection, lineString, polygon } from '@turf/helpers'
 import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from 'geojson'
 import type { GeometryWorkerRequest, GeometryWorkerResponse } from '@element-editor/core/internal'
+import { onTurnOf } from '@element-editor/core/internal'
 import { smoothLine } from '../utils/lineSmooth'
 
 type PolyFeature = Feature<Polygon | MultiPolygon>
@@ -91,8 +92,8 @@ self.onmessage = (e: MessageEvent<GeometryWorkerRequest>) => {
       // Returns the cut shape as is; core's commitSliceShape applies it only when it has more parts
       // than the target had (same rule as its main-thread fallback), else the line didn't split it.
       const line = lineString(payload.line)
-      const bufferedLine = buffer(line, 0.01, { units: 'meters', steps: 1 })
-      const split = difference(polyFC([payload.target, bufferedLine as PolyFeature]))
+      const bufferedLine = buffer(line, 0.01, { units: 'meters', steps: 1 }) as PolyFeature
+      const split = difference(polyFC([payload.target, { ...bufferedLine, geometry: onTurnOf(bufferedLine.geometry, line.geometry) }]))
       if (!split?.geometry) {
         const response: GeometryWorkerResponse = {
           id,
@@ -116,6 +117,7 @@ self.onmessage = (e: MessageEvent<GeometryWorkerRequest>) => {
       let geometry: Geometry | undefined
       if (payload.type === 'buffer') {
         geometry = buffer(feature, payload.distance, { units: 'meters' })?.geometry
+        if (geometry) geometry = onTurnOf(geometry, payload.geometry)
       } else if (payload.type === 'simplify') {
         geometry = payload.tolerance === 0
           ? payload.geometry

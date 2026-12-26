@@ -6,9 +6,11 @@ import { rdp } from '../utils/rdp'
 import { normalizeBounds, type BBox, type BoundsInput } from '../utils/coords'
 import { readPersisted, writePersisted, readStorage, writeStorage, type PersistScope } from '../utils/persisted'
 import { featureCollection, lineString, polygon, point as turfPoint } from '@turf/helpers'
+import { area } from '@turf/area'
 import { distance as turfDistance } from '@turf/distance'
 import { destination as turfDestination } from '@turf/destination'
 import { project, unproject } from '../mercator'
+import { onTurnOf } from '../utils/positions'
 import { ElementEditorError } from '../utils/errors'
 import { getGeometryRunner } from '../utils/geometryRunner'
 import { TOOL_GEOMETRY_TYPES } from '../utils/geometryTypes'
@@ -229,6 +231,23 @@ export interface UIStore {
 /** Same position (to ~1 cm): repeated clicks on one spot. */
 /** Slice line that didn't split the shape (stops inside it, or misses it): nothing is changed. */
 const SLICE_DID_NOT_SPLIT = "The line didn't cut the shape apart, so nothing changed. Draw it all the way across the shape."
+
+/** Hole drawn outside the shape: nothing is changed. */
+const HOLE_OUTSIDE = 'The hole is outside the shape, so nothing changed. Draw it inside the shape.'
+
+/**
+ * Whether cutting `ring` out of `before` (giving `after`) changed nothing. A cut adds positions to
+ * the shape, or, when the ring only uses points the shape already has (snapping), removes a real
+ * part of its area; comparing the area alone would miss a tiny hole in a country.
+ */
+function cutNothing(before: Polygon | MultiPolygon, after: Geometry): boolean {
+  if (after.type !== 'Polygon' && after.type !== 'MultiPolygon') return false
+  const positions = (g: Polygon | MultiPolygon) => (g.type === 'Polygon' ? g.coordinates.flat() : g.coordinates.flat(2))
+  const known = new Set(positions(before).map((p) => `${p[0]},${p[1]}`))
+  if (positions(after).some((p) => !known.has(`${p[0]},${p[1]}`))) return false
+  const size = area(before)
+  return Math.abs(size - area(after)) <= size * 1e-9
+}
 
 const samePoint = (a: [number, number], b: [number, number]) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7
 
@@ -691,6 +710,10 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
         return
       }
 
+      if (cutNothing(targetPoly.geometry, geometry)) {
+        reportError(new ElementEditorError('geometry', 'geometry', HOLE_OUTSIDE, { featureId: targetId! }))
+        return
+      }
       if (!freshDs.canUseGeometryTypes([geometry.type], 'geometry')) return
       freshDs.takeSnapshot()
       freshDs.updateFeature(targetId!, freeGeometry(geometry as GeoJSONFeature['geometry']))
@@ -726,8 +749,9 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
       } else {
         // Loaded on use: @turf/buffer pulls in JSTS + d3-geo (~70 KB gzip), the clipper ~30 KB.
         const [{ buffer }, { difference }] = await Promise.all([import('@turf/buffer'), import('@turf/difference')])
-        const bufferedLine = buffer(lineString(lineInProgress), 0.01, { units: 'meters', steps: 1 })
-        const split = difference(featureCollection([targetPoly, bufferedLine as Feature<Polygon | MultiPolygon>]))
+        const line = lineString(lineInProgress)
+        const bufferedLine = buffer(line, 0.01, { units: 'meters', steps: 1 }) as Feature<Polygon | MultiPolygon>
+        const split = difference(featureCollection([targetPoly, { ...bufferedLine, geometry: onTurnOf(bufferedLine.geometry, line.geometry) }]))
         if (!split?.geometry) throw new Error('Failed to slice shape: result is empty')
         geometry = split.geometry
       }

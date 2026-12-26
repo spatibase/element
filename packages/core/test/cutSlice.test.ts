@@ -64,6 +64,40 @@ describe('cut hole / slice routing', () => {
   })
 })
 
+describe('cut hole only changes the shape when it cuts something', () => {
+  const cut = async (ring: [number, number][], over: Partial<GeoJSONFeature> = {}) => {
+    const { ds, ui, onError } = setup()
+    ds.setState({ features: [{ ...square, ...over }] })
+    const before = ds.getState().features
+    ui.setState({ editingMode: 'cut-hole', polygonInProgress: ring })
+    await ui.getState().commitCutHole()
+    return { before, after: ds.getState().features, undo: ds.getState().undoStack.length, onError }
+  }
+
+  it.each<[string, [number, number][]]>([
+    ['away from the shape', [[5, 5], [6, 5], [6, 6]]],
+    ['against its edge', [[1, 0], [2, 0], [2, 1], [1, 1]]],
+    ['against part of its edge', [[1, 0.2], [2, 0.2], [2, 0.8], [1, 0.8]]],
+  ])('a hole drawn %s changes nothing, adds no undo step, and says so', async (_name, ring) => {
+    const { before, after, undo, onError } = await cut(ring, { _drawType: 'rectangle' })
+    expect(after).toBe(before) // no store write: still a rectangle
+    expect(undo).toBe(0)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onError.mock.calls[0][0].message).toMatch(/is outside the shape, so nothing changed/)
+  })
+
+  it.each<[string, [number, number][]]>([
+    ['a tiny hole', [[0.5, 0.5], [0.5000001, 0.5], [0.5, 0.5000001]]],
+    ['a hole over the edge', [[0.9, 0.4], [1.5, 0.4], [1.5, 0.6], [0.9, 0.6]]],
+    ['a corner cut along existing points', [[0, 0], [1, 0], [1, 1]]],
+  ])('%s still cuts', async (_name, ring) => {
+    const { before, after, undo, onError } = await cut(ring)
+    expect(after).not.toBe(before)
+    expect(undo).toBe(1)
+    expect(onError).not.toHaveBeenCalled()
+  })
+})
+
 describe('slice only changes the shape when it splits it', () => {
   const sliceWith = async (line: [number, number][], ui: ReturnType<typeof setup>['ui']) => {
     ui.setState({ editingMode: 'slice-shape', lineInProgress: line })
@@ -132,5 +166,29 @@ describe('slice only changes the shape when it splits it', () => {
     await sliceWith([[0.5, -1], [0.5, 2]], ui) // splits the first part: 3 pieces
     expect(ds.getState().features).toHaveLength(3)
     expect(ds.getState().undoStack).toHaveLength(1)
+  })
+})
+
+// @turf/buffer folds longitudes into [-180, 180]; the shape and the slice line may lie beyond that
+// (dragged into the next world copy) or cross the antimeridian.
+describe('slice at the antimeridian (main thread)', () => {
+  it.each([
+    ['crosses 180', 179.5],
+    ['lies beyond 180', 190],
+    ['lies beyond -180', -200],
+    ['two turns away', 730],
+  ])('splits a shape that %s, pieces stay on its turn of the world', async (_name, x) => {
+    const { ds, ui, onError } = setup()
+    ds.getState().updateFeature('sq', { geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] } })
+    ui.setState({ editingMode: 'slice-shape', lineInProgress: [[x + 0.5, -1], [x + 0.5, 2]] })
+    await ui.getState().commitSliceShape()
+    expect(onError).not.toHaveBeenCalled()
+    expect(ds.getState().features).toHaveLength(2)
+    for (const f of ds.getState().features) {
+      const lngs = (f.geometry as Polygon).coordinates[0].map((p) => p[0])
+      expect(Math.min(...lngs)).toBeGreaterThanOrEqual(x)
+      expect(Math.max(...lngs)).toBeLessThanOrEqual(x + 1)
+      expect(Math.max(...lngs) - Math.min(...lngs)).toBeCloseTo(0.5, 5)
+    }
   })
 })

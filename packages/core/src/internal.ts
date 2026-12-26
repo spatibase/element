@@ -19,7 +19,7 @@ export {
   applyVisualTransform,
   translateGeometryVisually,
 } from './mercator'
-export { mapPositions, withXY, insertedPosition } from './utils/positions'
+export { mapPositions, withXY, insertedPosition, onTurnOf } from './utils/positions'
 export { translateGeometrySpatially } from './utils/spatial'
 export { rdp } from './utils/rdp'
 export { normalizeFitBoundsTarget } from './utils/geojson'
