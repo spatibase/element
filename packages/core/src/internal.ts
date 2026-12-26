@@ -79,6 +79,7 @@ export type { TileFeature, TileCandidate } from './utils/overpass'
 
 // Routing / network plumbing
 export { routingError, routingAttribution } from './utils/routing'
+export { snapRouteWaypoints } from './utils/snapRoute'
 export { overrideSource, OSM_ATTRIBUTION } from './utils/network'
 
 // Schemas

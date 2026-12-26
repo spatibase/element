@@ -1111,21 +1111,14 @@ export const createDataStore = (options?: DataStoreOptions) => {
       const mergedGeometry = mergeGeometries(selectedFeatures)
       const baseFeature = selectedFeatures[0]
       const newId = crypto.randomUUID()
-      const newFeature: GeoJSONFeature = {
+      const finalFeature = validateAndFinalize({
         type: 'Feature',
         id: newId,
-        geometry: mergedGeometry,
+        ...freeGeometry(mergedGeometry), // the first shape's route clicks (`_waypoints`) don't describe the merge
         properties: { ...baseFeature.properties },
         schemaId: baseFeature.schemaId,
         groupId: baseFeature.groupId,
-        bbox: getGeometryBBox(mergedGeometry),
-      }
-
-      const schema = state.schemas.find(s => s.id === newFeature.schemaId) || state.schemas[0] || DEFAULT_SCHEMAS[0]
-      const { errors, warnings, fixedFeature } = validateFeature(newFeature, schema)
-      const finalFeature = fixedFeature || newFeature
-      finalFeature._validation = { errors, warnings }
-      finalFeature.bbox = getGeometryBBox(finalFeature.geometry)
+      }, state.schemas)
 
       const deleteSet = new Set(state.selectedIds)
       merged = true

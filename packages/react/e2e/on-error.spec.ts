@@ -33,6 +33,19 @@ async function importFile(page: Page, name: string, body: string) {
 }
 
 test.describe('onError', () => {
+  test('routing: a failed request reports its code and the route is still saved', async ({ page }) => {
+    await page.route('**/router.project-osrm.org/route/**', (r) => r.fulfill({ status: 429, body: '' }))
+    await open(page, 'onError=log')
+    const box = (await page.locator(MAP).boundingBox())!
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+    await page.keyboard.press('c')
+    await page.mouse.click(cx - 100, cy)
+    await page.waitForTimeout(400)
+    await page.mouse.dblclick(cx + 100, cy)
+    await expect.poll(() => errors(page)).toContainEqual(expect.objectContaining({ code: 'rate-limited', source: 'routing' }))
+    await expect.poll(() => page.evaluate(() => window.__elementEditorTest!.dataStore.getState().features.length)).toBe(1)
+  })
+
   test('Overpass 429: rate-limited / picker, and the toast still shows', async ({ page }) => {
     await page.route('**/overpass-api.de/**', (r) => r.fulfill({ status: 429, headers: { 'Retry-After': '60' }, body: '' }))
     await open(page, 'onError=log')

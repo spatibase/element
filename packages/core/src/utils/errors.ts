@@ -9,7 +9,7 @@ export type ErrorCode =
   | 'rate-limited'
   /** The service answered 502–504 (overloaded). Worth retrying later. */
   | 'busy'
-  /** No answer in time (Overpass request, geometry worker). Worth retrying. */
+  /** No answer in time (Overpass request, routing, geometry worker). Worth retrying. */
   | 'timeout'
   /** The service refused the credentials (HTTP 401/403), e.g. a bad routing API key or style key. */
   | 'unauthorized'

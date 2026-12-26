@@ -147,7 +147,7 @@ The return value decides what Element shows:
 | `network` | The request failed (no connection, CORS, a non-retryable HTTP status, a lazy chunk that didn't load). | `basemap`, `picker`, `routing`, `search` |
 | `rate-limited` | HTTP 429: wait and retry. | `picker`, `routing`, `search`, `basemap` |
 | `busy` | HTTP 502–504: the service is overloaded, retry later. | `picker`, `routing`, `search`, `basemap` |
-| `timeout` | No answer in time (Overpass, the 30 s geometry worker limit). | `picker`, `geometry`, `locate` |
+| `timeout` | No answer in time (Overpass, the 15 s routing limit, the 30 s geometry worker limit). | `picker`, `routing`, `geometry`, `locate` |
 | `unauthorized` | HTTP 401/403: a refused key (e.g. the routing API key). | `routing`, `basemap` |
 | `invalid-data` | Unreadable input or response: invalid JSON, not a FeatureCollection, an HTML error page; features in `initialData` / `setFeatureCollection` data that have no usable geometry (`geometry: null`) and were left out. | `import`, `picker`, `search`, `basemap` |
 | `too-large` | A file over the import size cap. | `import` |
