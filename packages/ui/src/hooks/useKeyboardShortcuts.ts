@@ -618,14 +618,15 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
         try {
           const parsed = JSON.parse(text)
           if (parsed.type === 'FeatureCollection' || parsed.type === 'Feature') {
-            const featuresToPaste = parsed.type === 'FeatureCollection' ? parsed.features : [parsed]
+            const featuresToPaste = parsed.type === 'FeatureCollection' ? parsed.features ?? [] : [parsed]
 
             // Bypass importGeoJSON to ensure pasted features are ALWAYS added as copies (new UUIDs, offset)
             // even if they exist in the store. We reuse cloneFeature logic by calling an action or mapping.
             // But cloneFeature is internal to DataStore!
             // Better: update the store clipboard with these features and call pasteSelection!
             dataStore.setState({ clipboard: featuresToPaste })
-            if (dataStore.getState().pasteSelection()) emit({ type: 'selection:pasted', count: featuresToPaste.length })
+            // Features without a usable geometry are left out: count what was pasted (it is the selection now).
+            if (dataStore.getState().pasteSelection()) emit({ type: 'selection:pasted', count: dataStore.getState().selectedIds.length })
             return
           }
         } catch (e) { /* ignore parse error */ }
