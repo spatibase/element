@@ -35,7 +35,7 @@ import {
   setPartGeometry,
   isMultiGeometry,
   rdp,
-  commitTopoMove,
+  commitTopoMove, findTopologicalNeighbors,
   commitTopoInsert,
   commitTopoDelete,
   insertedPosition,
@@ -300,6 +300,22 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
     }
   }, [])
 
+  /**
+   * Where a dragged point lands: the nearest vertex or edge within 15 px (as on Leaflet), or the
+   * marker's own position (snapping off, or Cmd/Ctrl held). `shared`: the original position(s) of
+   * what is dragged. With shared-boundary editing on, neighbours that have them move along, so
+   * they are no snap target: a shared corner could never be nudged otherwise.
+   */
+  function dropCoord(marker: maplibregl.Marker, shared: [number, number][]): [number, number] {
+    const ll = marker.getLngLat()
+    const ui = uiStore.getState()
+    if (!ui.snapEnabled || topoSuppressedRef.current) return [ll.lng, ll.lat]
+    const all = dataStore.getState().features
+    const exclude = new Set([feature.id])
+    if (ui.topoEditEnabled) for (const n of findTopologicalNeighbors(all, feature.id, shared)) exclude.add(n.featureId)
+    return findSnapPoint(ll.lng, ll.lat, map, all, 15, exclude)?.lnglat ?? [ll.lng, ll.lat]
+  }
+
   function rebuildMarkers() {
     ensureStyles()
     markersRef.current.forEach((m) => m.remove())
@@ -377,8 +393,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
 
         // One live repaint per frame; dragend commits from the marker itself.
         const dragPaint = rafThrottle(() => {
-          const ll = marker.getLngLat()
-          const newCoord: [number, number] = [ll.lng, ll.lat]
+          const newCoord = dropCoord(marker, [originalCoord])
           const mutated = applyVertexMove(activePart, ringIdx, vertIdx, newCoord)
           paintLiveSource(wrapPart(feature.geometry, selectedPartIndex, mutated))
         })
@@ -386,8 +401,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
 
         marker.on('dragend', () => {
           dragPaint.cancel()
-          const ll = marker.getLngLat()
-          const newCoord: [number, number] = [ll.lng, ll.lat]
+          const newCoord = dropCoord(marker, [originalCoord])
           const mutated = applyVertexMove(activePart, ringIdx, vertIdx, newCoord)
           commit(mutated)
           // Topology: if enabled, move neighboring features' shared vertex too.
@@ -444,8 +458,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
           })
 
           const midDragPaint = rafThrottle(() => {
-            const ll = midMarker.getLngLat()
-            const newCoord: [number, number] = [ll.lng, ll.lat]
+            const newCoord = dropCoord(midMarker, [a, b])
             const mutated = applyVertexInsert(activePart, ringIdx, i + 1, newCoord)
             paintLiveSource(wrapPart(feature.geometry, selectedPartIndex, mutated))
           })
@@ -453,8 +466,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
 
           midMarker.on('dragend', () => {
             midDragPaint.cancel()
-            const ll = midMarker.getLngLat()
-            const newCoord: [number, number] = [ll.lng, ll.lat]
+            const newCoord = dropCoord(midMarker, [a, b])
             const mutated = applyVertexInsert(activePart, ringIdx, i + 1, newCoord)
             commit(mutated)
             if (uiStore.getState().topoEditEnabled) {

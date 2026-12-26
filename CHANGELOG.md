@@ -14,6 +14,8 @@ What changed in Element, release by release, and what it means for you and the p
 - **Backspace in the GeoJSON editor no longer deletes selected points on Leaflet.** While you edited points, the key also removed them from the shape.
 - **Hidden features stay out of your selection.** On Leaflet a selection box also picked features you had hidden, and on both engines Tab stepped onto them, so Delete could remove something you could not see.
 - **The transform box follows its shape after an undo.** Undo or redo moved the shape back but left the box and its handles in the old place, so the next drag started from there. On MapLibre the box now also follows when your app changes the shape.
+- **A dragged point snaps on MapLibre.** In point editing, dragging a point (or a midpoint) onto another feature now snaps to its nearest vertex or edge, as on Leaflet and as the docs say. Hold Cmd/Ctrl to place it freely.
+- **Selecting a second feature ends point editing on MapLibre.** After Shift+click on another feature the editor stayed in a half-finished state: no handles, Delete did nothing, and dragging the selection moved the map instead.
 
 ---
 
