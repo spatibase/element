@@ -2,7 +2,7 @@
  * The Route tool: road snapping follows the waypoints (a late answer never replaces a newer one),
  * and finishing a route waits for its last answer.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataStore } from '../src/store/dataStore'
 import { createUIStore } from '../src/store/uiStore'
 import { snapRouteWaypoints } from '../src/utils/snapRoute'
@@ -79,6 +79,39 @@ describe('snapping follows the waypoints', () => {
     await requests[0].fail()
     expect(onError).toHaveBeenCalledTimes(1)
     expect(s()).toMatchObject({ routeLoading: false, routePreview: [A, B] })
+  })
+})
+
+describe('a router that does not answer', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  // `ignoreAbort`: also with a host's own `fetch` that ignores the signal.
+  it.each([false, true])('saves a finished route with straight lines after 15 seconds (fetch ignores abort: %s)', async (ignoreAbort) => {
+    const { s, requests, routes, onError } = setup({ ignoreAbort })
+    s().addRouteWaypoint(A); s().addRouteWaypoint(B)
+    s().commitRoute()
+    await vi.advanceTimersByTimeAsync(14_900)
+    expect(routes()).toEqual([])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(routes()).toEqual([[A, B]])
+    expect(requests[0].signal.aborted).toBe(true)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onError.mock.calls[0][0]).toMatchObject({ code: 'timeout', source: 'routing' })
+  })
+
+  it('every change of the waypoints starts the time again, and a cancelled route reports nothing', async () => {
+    const { s, routes, onError } = setup({ ignoreAbort: true })
+    s().addRouteWaypoint(A); s().addRouteWaypoint(B)
+    await vi.advanceTimersByTimeAsync(10_000)
+    s().addRouteWaypoint(C)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(s().routeLoading).toBe(true)
+    s().cancelDrawing()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(s()).toMatchObject({ routeLoading: false, routePreview: null })
+    expect(routes()).toEqual([])
+    expect(onError).not.toHaveBeenCalled()
   })
 })
 

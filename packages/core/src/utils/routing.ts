@@ -122,6 +122,8 @@ export function routingError(err: unknown): ElementEditorError {
     ? 'Road snapping is off: the routing service refused the API key — using straight line'
     : code === 'rate-limited' || code === 'busy'
       ? 'Routing service is busy — using straight line. Try again in a moment'
+      : code === 'timeout'
+        ? 'Routing service took too long to answer — using straight line'
       : "Couldn't snap to road — using straight line"
   return new ElementEditorError(code, 'routing', message, { cause: err })
 }

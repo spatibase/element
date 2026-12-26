@@ -245,7 +245,7 @@ The route tool calls a routing service (by default the public OSRM demo server; 
 1. Press `C` or click the Route tool.
 2. Click to place the first waypoint.
 3. Continue clicking to add waypoints. Each segment is resolved against the road network before display.
-4. Press `Enter`, or double-click where the last waypoint goes, to commit the full route. If the router is still working, the route is saved as soon as its path is in.
+4. Press `Enter`, or double-click where the last waypoint goes, to commit the full route. If the router is still working, the route is saved as soon as its path is in; after 15 seconds without an answer it is saved with straight lines between the waypoints.
 
 **Routing service:** set it in `config.network.routing`, per editor (two editors on one page can use different keys or servers):
 
