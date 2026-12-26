@@ -408,7 +408,7 @@ export function VertexEditor({
     if (!originalLayerRef.current) originalLayerRef.current = findOriginalLayer(map)
     if (!originalLayerRef.current) return
     const latLngs = newCoords.map(([lo, la]) => L.latLng(la, lo))
-    if (isPolygon) (originalLayerRef.current as L.Polygon).setLatLngs([latLngs])
+    if (isPolygon) (originalLayerRef.current as L.Polygon).setLatLngs([latLngs, ...holeLatLngs()])
     else (originalLayerRef.current as L.Polyline).setLatLngs(latLngs)
   }
 
@@ -449,9 +449,17 @@ export function VertexEditor({
     return c
   }
 
+  /** The area's holes: only the outline is edited here, they stay as they are. */
+  function holes(): [number, number][][] {
+    return (feature.geometry.coordinates as [number, number][][]).slice(1)
+  }
+  function holeLatLngs() {
+    return holes().map((r) => r.map(([lo, la]) => L.latLng(la, lo)))
+  }
+
   // vertexEditPatch: the first committed change turns a circle / rectangle / route into a plain shape / line.
   function commitPolygon(ring: [number, number][]) {
-    updateFeature(feature.id, vertexEditPatch(feature, { type: 'Polygon', coordinates: [ring] }))
+    updateFeature(feature.id, vertexEditPatch(feature, { type: 'Polygon', coordinates: [ring, ...holes()] }))
   }
 
   function commitLine(coords: [number, number][]) {
@@ -658,7 +666,7 @@ export function VertexEditor({
         if (isPolygon) {
           const ring = [...(feature.geometry.coordinates as [number, number][][])[0]]
           ring.splice(bestIdx + 1, 0, [lng, lat])
-          ;(layer as L.Polygon).setLatLngs([ring.map(([lo, la]) => L.latLng(la, lo))])
+          ;(layer as L.Polygon).setLatLngs([ring.map(([lo, la]) => L.latLng(la, lo)), ...holeLatLngs()])
         } else {
           const c = [...(feature.geometry.coordinates as [number, number][])]
           c.splice(bestIdx + 1, 0, [lng, lat])

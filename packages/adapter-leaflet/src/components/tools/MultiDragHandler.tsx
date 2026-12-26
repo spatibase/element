@@ -49,7 +49,10 @@ export function MultiDragHandler({ onDragDelta, onDragEnd, onDuplicateDragChange
       const isDuplicate = isAlt
       if (isDuplicate) onDuplicateDragChange(true)
 
-      const startProj = project([e.latlng.lng, e.latlng.lat])
+      // Same units as the preview and the commit: projected in 'visual' mode, degrees in 'spatial'.
+      const visual = state.geometryMode === 'visual'
+      const toUnits = (ll: { lng: number; lat: number }): [number, number] => visual ? project([ll.lng, ll.lat]) : [ll.lng, ll.lat]
+      const start = toUnits(e.latlng)
       const startPx = { x: e.originalEvent.clientX, y: e.originalEvent.clientY }
       let dragged = false
 
@@ -60,8 +63,8 @@ export function MultiDragHandler({ onDragDelta, onDragEnd, onDuplicateDragChange
           map.getContainer().classList.add(MOVING_FEATURE_CLASS)
         }
         dragged = true
-        const evProj = project([ev.latlng.lng, ev.latlng.lat])
-        onDragDelta([evProj[0] - startProj[0], evProj[1] - startProj[1]])
+        const [x, y] = toUnits(ev.latlng)
+        onDragDelta([x - start[0], y - start[1]])
       }
 
       function end() {
@@ -77,8 +80,8 @@ export function MultiDragHandler({ onDragDelta, onDragEnd, onDuplicateDragChange
         end()
         if (!dragged) return
         swallowTrailingClick(map.getContainer(), ev.originalEvent)
-        const evProj = project([ev.latlng.lng, ev.latlng.lat])
-        onDragEnd([evProj[0] - startProj[0], evProj[1] - startProj[1]], isDuplicate)
+        const [x, y] = toUnits(ev.latlng)
+        onDragEnd([x - start[0], y - start[1]], isDuplicate)
       }
 
       setActiveFeatureDrag(() => {
