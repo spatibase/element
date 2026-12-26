@@ -121,6 +121,7 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
         const { selectedMeasurementId, setSelectedMeasurementId } = uiStore.getState()
         if (selectedMeasurementId) { e.preventDefault(); setSelectedMeasurementId(null); return }
         if (uiStore.getState().editingMode !== 'none') e.preventDefault()
+        isDraggingFreehand.current = false // the rest of a running stroke draws nothing
         cancelDrawing()
         return
       }
@@ -239,6 +240,8 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       if (isModifierHeld(e.originalEvent)) return
       if (isSpacePanningRef.current) return
       if (editingMode === 'draw-freehand') {
+        // Off again in case a modifier drag of a feature turned it back on (as for rect / circle below).
+        map.dragPan.disable()
         isDraggingFreehand.current = true
         uiStore.getState().clearFreehandPoints()
         uiStore.getState().addFreehandPoint([e.lngLat.lng, e.lngLat.lat])

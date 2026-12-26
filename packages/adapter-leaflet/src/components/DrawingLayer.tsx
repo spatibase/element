@@ -143,6 +143,7 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
         const { selectedMeasurementId, setSelectedMeasurementId } = uiStore.getState()
         if (selectedMeasurementId) { e.preventDefault(); setSelectedMeasurementId(null); return }
         if (uiStore.getState().editingMode !== 'none') e.preventDefault()
+        isDraggingFreehand.current = false // the rest of a running stroke draws nothing
         cancelDrawing()
       }
       if (e.key === 'Enter') {
@@ -209,14 +210,17 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
 
   useMapEvents({
     mousedown(e) {
+      // Space pans, a modifier moves / duplicates a feature: neither starts a shape.
+      if (isSpacePanningRef.current || isModifierHeldRef.current) return
       if (editingMode === 'draw-freehand') {
+        // Off again in case a modifier drag of a feature turned it back on (as for rect / circle below).
+        map.dragging.disable()
         isDraggingFreehand.current = true
         clearFreehandPoints()
         addFreehandPoint([e.latlng.lng, e.latlng.lat])
         return
       }
       // Drag-to-draw: rect and circle start on mousedown so the user can drag to define the shape
-      if (isSpacePanningRef.current || isModifierHeldRef.current) return
       if (editingMode === 'draw-rect') {
         // Re-disable map dragging in case FIL's onUp re-enabled it after a modifier drag.
         // The useEffect only fires on editingMode change, so it won't catch this.
