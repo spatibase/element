@@ -14,6 +14,7 @@ import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { isModifierDragConsumed } from '../utils/modifierDragFlag'
 import { markFreehandCommit, isFreehandCommitConsumed } from '../utils/freehandCommitFlag'
 import { toolCursor } from '../utils/toolCursor'
+import { forwardOutsideRelease } from '../utils/outsideRelease'
 
 const FREEHAND_PX_TOLERANCE = 3
 const DRAG_DRAW_MIN_PX = 5 // minimum drag distance to commit a drag-to-draw shape
@@ -52,6 +53,10 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
   const isDragDrawingRef = useRef(false)
   const dragStartPxRef = useRef<{ x: number; y: number } | null>(null)
   const clickGuard = useRef(createClickRepeatGuard()).current
+
+  // A drag (of a shape being drawn, or of a feature) also ends when released off the map.
+  useEffect(() => forwardOutsideRelease(map), [map])
+
   // Spacebar-to-pan: while held, drawing clicks/mousedowns are suppressed and
   // map pan stays enabled so the user can re-frame the map without exiting
   // the active tool. Mirrors adapter-leaflet's `isSpacePanningRef`.
@@ -121,6 +126,7 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
         const { selectedMeasurementId, setSelectedMeasurementId } = uiStore.getState()
         if (selectedMeasurementId) { e.preventDefault(); setSelectedMeasurementId(null); return }
         if (uiStore.getState().editingMode !== 'none') e.preventDefault()
+        isDraggingFreehand.current = false // the rest of a running stroke draws nothing
         cancelDrawing()
         return
       }
@@ -239,6 +245,8 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       if (isModifierHeld(e.originalEvent)) return
       if (isSpacePanningRef.current) return
       if (editingMode === 'draw-freehand') {
+        // Off again in case a modifier drag of a feature turned it back on (as for rect / circle below).
+        map.dragPan.disable()
         isDraggingFreehand.current = true
         uiStore.getState().clearFreehandPoints()
         uiStore.getState().addFreehandPoint([e.lngLat.lng, e.lngLat.lat])
@@ -430,7 +438,11 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
           const firstPt = fresh.polygonInProgress[0]
           const firstPtPx = map.project(firstPt as [number, number])
           const d = Math.hypot(e.point.x - firstPtPx.x, e.point.y - firstPtPx.y)
-          if (d <= 48) {
+          // Under three points there is nothing to close yet: a click near the first point is a corner of a
+          // small area. Only a click right on that point is dropped (it would add the same corner twice).
+          if (fresh.polygonInProgress.length < 3) {
+            if (d <= CLICK_SLOP_PX) return
+          } else if (d <= 48) {
             if (editingMode === 'draw-polygon') fresh.commitPolygon({})
             else fresh.commitCutHole()
             return

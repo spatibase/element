@@ -8,6 +8,7 @@ import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES }
 import { snapToAngle } from '../utils/snapping'
 import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { markFreehandCommit } from '../utils/freehandCommitFlag'
+import { forwardOutsideRelease } from '../utils/outsideRelease'
 import { markModifierDragEnd, isModifierDragConsumed } from '../utils/modifierDragFlag'
 
 const FREEHAND_PX_TOLERANCE = 3 // pixels of perpendicular tolerance for RDP simplification
@@ -57,6 +58,9 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
   const isDragDrawingRef = useRef(false)
   const dragStartPixelRef = useRef<{ x: number; y: number } | null>(null)
   const clickGuard = useRef(createClickRepeatGuard()).current
+
+  // A drag (of a shape being drawn, or of a feature) also ends when released off the map.
+  useEffect(() => forwardOutsideRelease(map), [map])
 
   // Fast clicking: the hand is often still moving when the button goes down, and Leaflet's
   // 3 px drag threshold turns that click into a tiny pan (no click, no point). Click tools get
@@ -143,6 +147,7 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
         const { selectedMeasurementId, setSelectedMeasurementId } = uiStore.getState()
         if (selectedMeasurementId) { e.preventDefault(); setSelectedMeasurementId(null); return }
         if (uiStore.getState().editingMode !== 'none') e.preventDefault()
+        isDraggingFreehand.current = false // the rest of a running stroke draws nothing
         cancelDrawing()
       }
       if (e.key === 'Enter') {
@@ -209,14 +214,17 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
 
   useMapEvents({
     mousedown(e) {
+      // Space pans, a modifier moves / duplicates a feature: neither starts a shape.
+      if (isSpacePanningRef.current || isModifierHeldRef.current) return
       if (editingMode === 'draw-freehand') {
+        // Off again in case a modifier drag of a feature turned it back on (as for rect / circle below).
+        map.dragging.disable()
         isDraggingFreehand.current = true
         clearFreehandPoints()
         addFreehandPoint([e.latlng.lng, e.latlng.lat])
         return
       }
       // Drag-to-draw: rect and circle start on mousedown so the user can drag to define the shape
-      if (isSpacePanningRef.current || isModifierHeldRef.current) return
       if (editingMode === 'draw-rect') {
         // Re-disable map dragging in case FIL's onUp re-enabled it after a modifier drag.
         // The useEffect only fires on editingMode change, so it won't catch this.
@@ -408,7 +416,11 @@ if (dataStore.getState().selectedIds.length > 0) dataStore.setState({ selectedId
             const firstPt = s.polygonInProgress[0]
             const firstPtPx = map.latLngToLayerPoint([firstPt[1], firstPt[0]]) // Leaflet expects [lat, lng]
             const dist = Math.hypot(e.layerPoint.x - firstPtPx.x, e.layerPoint.y - firstPtPx.y)
-if (dist <= 48) {
+            // Under three points there is nothing to close yet: a click near the first point is a corner of a
+            // small area. Only a click right on that point is dropped (it would add the same corner twice).
+            if (s.polygonInProgress.length < 3) {
+              if (dist <= CLICK_SLOP_PX) return
+            } else if (dist <= 48) {
               // User clicked near the start node! Close the shape instead of adding a node.
               if (editingMode === 'draw-polygon') s.commitPolygon({})
               else if (editingMode === 'cut-hole') s.commitCutHole()
