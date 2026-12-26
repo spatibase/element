@@ -13,6 +13,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **Enter works on buttons and in the data table on Leaflet while a feature is selected.** It switched to point editing instead of pressing the focused button or opening the table cell. MapLibre was not affected.
 - **Backspace in the GeoJSON editor no longer deletes selected points on Leaflet.** While you edited points, the key also removed them from the shape.
 - **Hidden features stay out of your selection.** On Leaflet a selection box also picked features you had hidden, and on both engines Tab stepped onto them, so Delete could remove something you could not see.
+- **The transform box follows its shape after an undo.** Undo or redo moved the shape back but left the box and its handles in the old place, so the next drag started from there. On MapLibre the box now also follows when your app changes the shape.
 
 ---
 
