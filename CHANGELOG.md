@@ -14,6 +14,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **Pasting into the GeoJSON editor or a table cell stays there.** The paste also added a copy of the features to the map.
 - **Coordinates edited in the GeoJSON inspector take effect everywhere.** The feature kept the `bbox` from before the edit, so snapping, box selection and "Zoom to feature" still used the old place, and `onChange` handed it on.
 - **Copying a feature inside the GeoJSON inspector gives the copy its own id.** Before, both shared one id: edits reached only the first, and deleting one deleted both.
+- **A `groupId` typed in the GeoJSON inspector that matches no group is ignored.** Before, the feature disappeared from the layers panel.
 
 ---
 

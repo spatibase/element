@@ -51,4 +51,14 @@ describe('updateFeaturesFromEditor', () => {
     expect(features()[1]).toBe(original)
     expect(features()[0].id).not.toBe('a')
   })
+
+  it('an unknown group is left out, so the feature stays in the layer list', () => {
+    const { store, text, write, features } = setup()
+    store.getState().addGroup('G')
+    const g = store.getState().groups[0].id
+    const [a, b] = text()
+    write([{ ...a, groupId: 'nope' }, { ...b, groupId: g }])
+    expect('groupId' in features()[0]).toBe(false)
+    expect(features()[1].groupId).toBe(g)
+  })
 })
