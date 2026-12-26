@@ -1,10 +1,10 @@
 import { useMap, useMapEvents } from 'react-leaflet'
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useUIStore, useGeoStore } from '../store/StoreContext'
 import { useEmit, useIsEventForEditor, useIsToolKeyForEditor, useElementEditorConfig } from '@element-editor/ui'
 import { useRouting } from '@element-editor/ui/internal'
 import { fetchRoute, type FetchRouteOptions } from '@element-editor/core'
-import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
+import { snapRouteWaypoints, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
 import { snapToAngle } from '../utils/snapping'
 import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { markFreehandCommit } from '../utils/freehandCommitFlag'
@@ -34,7 +34,6 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
   const commitRect = useUIStore((s) => s.commitRect)
   const cancelDrawing = useUIStore((s) => s.cancelDrawing)
   const addRouteWaypoint = useUIStore((s) => s.addRouteWaypoint)
-  const setRoutePreview = useUIStore((s) => s.setRoutePreview)
   const setRouteCursorPos = useUIStore((s) => s.setRouteCursorPos)
   const setRouteCursorPreview = useUIStore((s) => s.setRouteCursorPreview)
   const routeWaypoints = useUIStore((s) => s.routeWaypoints)
@@ -184,28 +183,18 @@ export default function DrawingLayer({ routingApiKey }: { routingApiKey?: string
     }
   }, [cancelDrawing, removeLastLineVertex, removeLastPolygonVertex, removeLastRouteWaypoint, removeLastMeasurePoint, uiStore, map, isForThisEditor, isToolKey])
 
-  // Keep a ref so the async OSRM callback always sees the latest waypoints
+  // Keep a ref so the cursor preview always sees the latest waypoints
   const routeWaypointsRef = useRef(routeWaypoints)
   useEffect(() => { routeWaypointsRef.current = routeWaypoints }, [routeWaypoints])
 
-  // Snapshot of route state before each click, so dblclick can restore it
-  const preClickRouteRef = useRef<{ waypoints: [number, number][], preview: [number, number][] | null } | null>(null)
-
-  const snapRoute = useCallback(async (waypoints: [number, number][]) => {
-    if (waypoints.length < 2) return
-    setRoutePreview(null, true)
-    try {
-      if (!routeOptsRef.current) throw new Error('routing is off')
-      const path = await fetchRoute(waypoints, routeOptsRef.current)
-      if (routeWaypointsRef.current.length >= 2) {
-        setRoutePreview(path, false)
-      }
-    } catch (err) {
-      const e = routingError(err)
-      emit({ type: 'error', code: e.code, source: 'routing', message: e.message, error: e })
-      setRoutePreview(waypoints, false)
-    }
-  }, [setRoutePreview, emit, uiStore])
+  // Snap the waypoints to roads whenever they change.
+  const emitRef = useRef(emit)
+  emitRef.current = emit
+  useEffect(
+    () => snapRouteWaypoints(uiStore, () => routeOptsRef.current, (error) =>
+      emitRef.current({ type: 'error', code: error.code, source: 'routing', message: error.message, error })),
+    [uiStore],
+  )
 
   useMapEvents({
     mousedown(e) {
@@ -420,16 +409,12 @@ if (dist <= 48) {
         if (editingMode === 'draw-line' || editingMode === 'slice-shape') addLineVertex(coord)
         else if (editingMode === 'draw-polygon' || editingMode === 'cut-hole') addPolygonVertex(coord)
         else if (editingMode === 'draw-route') {
-          // Save state before this click so dblclick can restore and commit cleanly
-          preClickRouteRef.current = { waypoints: [...routeWaypointsRef.current], preview: uiStore.getState().routePreview }
           // Clear cursor preview — the committed snap will take over
           if (cursorDebounceRef.current) { clearTimeout(cursorDebounceRef.current); cursorDebounceRef.current = null }
           if (cursorAbortRef.current) { cursorAbortRef.current.abort(); cursorAbortRef.current = null }
           setRouteCursorPos(null)
           setRouteCursorPreview(null)
           addRouteWaypoint(coord)
-          const next = [...routeWaypointsRef.current, coord]
-          snapRoute(next)
         }
       }
       // draw-rect and draw-circle are committed via mouseup (drag-to-draw); click is unused for them
@@ -443,18 +428,7 @@ if (dist <= 48) {
       else if (editingMode === 'draw-polygon') s.commitPolygon({})
       else if (editingMode === 'cut-hole') s.commitCutHole()
       else if (editingMode === 'slice-shape') s.commitSliceShape()
-      else if (editingMode === 'draw-route') {
-        // Restore route state from before the first click of the double-click
-        if (preClickRouteRef.current) {
-          uiStore.setState({
-            routeWaypoints: preClickRouteRef.current.waypoints,
-            routePreview: preClickRouteRef.current.preview,
-            routeLoading: false,
-          })
-          preClickRouteRef.current = null
-        }
-        s.commitRoute()
-      }
+      else if (editingMode === 'draw-route') s.commitRoute()
     },
   })
 

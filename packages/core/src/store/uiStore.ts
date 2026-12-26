@@ -72,6 +72,7 @@ export interface UIStore {
   routeWaypoints: [number, number][]
   routePreview: [number, number][] | null   // snapped path from OSRM (or null while pending)
   routeLoading: boolean
+  routeFinishing: boolean   // finished by the user while loading: saved as soon as the snapped path is in
   routeCursorPos: [number, number] | null   // current cursor position while drawing
   routeCursorPreview: [number, number][] | null  // debounced snapped ghost from last wp → cursor
   dialogState: DialogState
@@ -382,6 +383,7 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
   routeWaypoints: [],
   routePreview: null,
   routeLoading: false,
+  routeFinishing: false,
   routeCursorPos: null,
   routeCursorPreview: null,
   freehandPoints: [],
@@ -432,11 +434,15 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
   setAutoFocusGroupId: (id) => set({ autoFocusGroupId: id }),
 
   // Switching tools discards every tool's draft (route waypoints, freehand and measure points included).
-  setEditingMode: (mode) => set({
-    editingMode: mode, lineInProgress: [], polygonInProgress: [], circleCenter: null, rectCorner: null, geometryPreview: null,
-    routeWaypoints: [], routePreview: null, routeLoading: false, routeCursorPos: null, routeCursorPreview: null,
-    freehandPoints: [], measurePoints: [],
-  }),
+  // A route the user has finished is not a draft: it is saved with the path it has.
+  setEditingMode: (mode) => {
+    if (get().routeFinishing) get().setRoutePreview(null, false)
+    set({
+      editingMode: mode, lineInProgress: [], polygonInProgress: [], circleCenter: null, rectCorner: null, geometryPreview: null,
+      routeWaypoints: [], routePreview: null, routeLoading: false, routeFinishing: false, routeCursorPos: null, routeCursorPreview: null,
+      freehandPoints: [], measurePoints: [],
+    })
+  },
   setEnabledTools: (tools) => set({ enabledTools: tools }),
   setUnavailableTools: (tools) => set((s) => (s.unavailableTools.join() === tools.join() ? s : { unavailableTools: tools })),
   isToolAvailable: (tool) => {
@@ -786,32 +792,43 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
     }
     const hasProgress = state.lineInProgress.length > 0 || state.polygonInProgress.length > 0 || state.circleCenter || state.rectCorner || state.routeWaypoints.length > 0 || state.freehandPoints.length > 0
     if (hasProgress) {
-      return { lineInProgress: [], polygonInProgress: [], circleCenter: null, rectCorner: null, routeWaypoints: [], routePreview: null, routeLoading: false, routeCursorPos: null, routeCursorPreview: null, freehandPoints: [] }
+      return { lineInProgress: [], polygonInProgress: [], circleCenter: null, rectCorner: null, routeWaypoints: [], routePreview: null, routeLoading: false, routeFinishing: false, routeCursorPos: null, routeCursorPreview: null, freehandPoints: [] }
     } else {
       return { editingMode: 'none' }
     }
   }),
 
+  // A click on the last waypoint (a finishing double-click on it) adds nothing, as for measuring;
+  // nor does a click after the route was finished, while its path is still loading.
   addRouteWaypoint: (coord) =>
-    set((state) => ({ routeWaypoints: [...state.routeWaypoints, coord] })),
+    set((state) => {
+      const last = state.routeWaypoints[state.routeWaypoints.length - 1]
+      return state.routeFinishing || (last && samePoint(last, coord)) ? {} : { routeWaypoints: [...state.routeWaypoints, coord] }
+    }),
 
   removeLastRouteWaypoint: () =>
     set((state) => ({
       routeWaypoints: state.routeWaypoints.slice(0, -1),
       routePreview: null,
+      routeFinishing: false,
       routeCursorPreview: null,
     })),
 
-  setRoutePreview: (coords, loading) =>
-    set({ routePreview: coords, routeLoading: loading }),
+  setRoutePreview: (coords, loading) => {
+    set({ routePreview: coords, routeLoading: loading })
+    if (!loading && get().routeFinishing) get().commitRoute()
+  },
 
   setRouteCursorPos: (coord) => set({ routeCursorPos: coord }),
 
   setRouteCursorPreview: (coords) => set({ routeCursorPreview: coords }),
 
   commitRoute: () => {
-    const { routeWaypoints, routePreview } = get()
+    const { routeWaypoints, routePreview, routeLoading } = get()
     if (routeWaypoints.length < 2) return
+    // Still snapping: `setRoutePreview` calls this again when the path is in.
+    set({ routeFinishing: routeLoading })
+    if (routeLoading) return
     // Use snapped path if available, otherwise straight lines between waypoints
     const coordinates = routePreview ?? routeWaypoints
     const feature: GeoJSONFeature = {

@@ -2,13 +2,13 @@
  * DrawingLayer — translates MapLibre map events into core store drawing actions.
  * Renders nothing; purely event-driven.
  */
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { useEmit, useIsEventForEditor, useIsToolKeyForEditor, useElementEditorConfig } from '@element-editor/ui'
 import { useRouting } from '@element-editor/ui/internal'
 import { useUIStore, useGeoStore } from '../store/StoreContext'
 import { fetchRoute, type FetchRouteOptions } from '@element-editor/core'
-import { routingError, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
+import { snapRouteWaypoints, createClickRepeatGuard, CLICK_SLOP_PX, CLICK_TOOL_MODES } from '@element-editor/core/internal'
 import { snapToAngle } from '../utils/snapping'
 import { isMeasureClickConsumed } from '../utils/measureClickFlag'
 import { isModifierDragConsumed } from '../utils/modifierDragFlag'
@@ -41,9 +41,6 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
   const routeWaypointsRef = useRef(routeWaypoints)
   useEffect(() => { routeWaypointsRef.current = routeWaypoints }, [routeWaypoints])
 
-  // Snapshot of route state before each click, so dblclick can restore it
-  const preClickRouteRef = useRef<{ waypoints: [number, number][], preview: [number, number][] | null } | null>(null)
-
   const cursorDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cursorAbortRef = useRef<AbortController | null>(null)
   const isDraggingFreehand = useRef(false)
@@ -57,23 +54,13 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
   // the active tool. Mirrors adapter-leaflet's `isSpacePanningRef`.
   const isSpacePanningRef = useRef(false)
 
-  const snapRoute = useCallback(
-    async (waypoints: [number, number][]) => {
-      if (waypoints.length < 2) return
-      uiStore.getState().setRoutePreview(null, true)
-      try {
-        if (!routeOptsRef.current) throw new Error('routing is off')
-      const path = await fetchRoute(waypoints, routeOptsRef.current)
-        if (routeWaypointsRef.current.length >= 2) {
-          uiStore.getState().setRoutePreview(path, false)
-        }
-      } catch (err) {
-        const e = routingError(err)
-        emit({ type: 'error', code: e.code, source: 'routing', message: e.message, error: e })
-        uiStore.getState().setRoutePreview(waypoints, false)
-      }
-    },
-    [uiStore, emit],
+  // Snap the waypoints to roads whenever they change.
+  const emitRef = useRef(emit)
+  emitRef.current = emit
+  useEffect(
+    () => snapRouteWaypoints(uiStore, () => routeOptsRef.current, (error) =>
+      emitRef.current({ type: 'error', code: error.code, source: 'routing', message: error.message, error })),
+    [uiStore],
   )
 
   // Keyboard: Escape to cancel, Shift for angle snapping, Space to pan,
@@ -442,15 +429,11 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
         if (editingMode === 'draw-line' || editingMode === 'slice-shape') fresh.addLineVertex(finalCoord)
         else if (editingMode === 'draw-polygon' || editingMode === 'cut-hole') fresh.addPolygonVertex(finalCoord)
         else if (editingMode === 'draw-route') {
-          // Save state before this click so dblclick can restore and commit cleanly
-          preClickRouteRef.current = { waypoints: [...routeWaypointsRef.current], preview: fresh.routePreview }
           if (cursorDebounceRef.current) { clearTimeout(cursorDebounceRef.current); cursorDebounceRef.current = null }
           if (cursorAbortRef.current) { cursorAbortRef.current.abort(); cursorAbortRef.current = null }
           fresh.setRouteCursorPos(null)
           fresh.setRouteCursorPreview(null)
           fresh.addRouteWaypoint(finalCoord)
-          const next = [...routeWaypointsRef.current, finalCoord]
-          snapRoute(next)
         }
         return
       }
@@ -473,18 +456,7 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       else if (editingMode === 'draw-polygon') st.commitPolygon({})
       else if (editingMode === 'cut-hole') st.commitCutHole()
       else if (editingMode === 'slice-shape') st.commitSliceShape()
-      else if (editingMode === 'draw-route') {
-        // Restore route state from before the first click of the double-click
-        if (preClickRouteRef.current) {
-          uiStore.setState({
-            routeWaypoints: preClickRouteRef.current.waypoints,
-            routePreview: preClickRouteRef.current.preview,
-            routeLoading: false,
-          })
-          preClickRouteRef.current = null
-        }
-        st.commitRoute()
-      }
+      else if (editingMode === 'draw-route') st.commitRoute()
     }
 
     map.on('mousedown', onMousedown)
@@ -501,7 +473,7 @@ export default function DrawingLayer({ map, routingApiKey }: Props) {
       map.off('dblclick', onDblclick)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingMode, map, snapRoute, uiStore, dataStore])
+  }, [editingMode, map, uiStore, dataStore])
 
   return null
 }

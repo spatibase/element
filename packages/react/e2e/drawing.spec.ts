@@ -345,6 +345,45 @@ test.describe('Draw route', () => {
 
     await expect(page.locator('aside li')).not.toHaveCount(0, { timeout: 3000 })
   })
+
+  /** A slow router whose path has an extra point between each two waypoints: tells a snapped route from straight lines. */
+  const slowRouter = (page: import('./fixtures').Page) => page.route('**/router.project-osrm.org/route/**', async (route) => {
+    const via = new URL(route.request().url()).pathname.split('/').pop()!.split(';').map((p) => p.split(',').map(Number))
+    const coordinates = via.flatMap((p, i) => (i ? [[(p[0] + via[i - 1][0]) / 2, p[1] + 0.0001], p] : [p]))
+    await new Promise((r) => setTimeout(r, 700))
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ geometry: { type: 'LineString', coordinates } }] }) }).catch(() => {}) // cancelled
+  })
+  const savedRoutes = (page: import('./fixtures').Page) => page.evaluate(() =>
+    window.__elementEditorTest!.dataStore.getState().features.map((f) => ({
+      waypoints: (f.properties._waypoints as unknown[]).length,
+      points: (f.geometry as GeoJSON.LineString).coordinates.length,
+    })))
+
+  test('a double-click places the last waypoint and saves the snapped route', async ({ page }) => {
+    await slowRouter(page)
+    const box = (await page.locator(MAP).boundingBox())!
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+    await page.keyboard.press('c')
+    await page.mouse.click(cx - 100, cy)
+    await page.waitForTimeout(400)
+    await page.mouse.dblclick(cx + 100, cy)
+    await expect.poll(() => savedRoutes(page)).toEqual([{ waypoints: 2, points: 3 }])
+  })
+
+  test('Backspace takes the last waypoint back and the rest stays snapped', async ({ page }) => {
+    await slowRouter(page)
+    const box = (await page.locator(MAP).boundingBox())!
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+    await page.keyboard.press('c')
+    for (const x of [-100, 0, 100]) {
+      await page.mouse.click(cx + x, cy)
+      await page.waitForTimeout(400)
+    }
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(1500)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => savedRoutes(page)).toEqual([{ waypoints: 2, points: 3 }])
+  })
 })
 
 test.describe('Draw circle', () => {

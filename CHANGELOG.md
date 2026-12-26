@@ -6,6 +6,11 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **A double-click with the Route tool keeps the last waypoint.** Finishing a route with a double-click dropped the point you clicked, and a route of two points wasn't saved at all. The double-click now places the last waypoint, as in the Line tool.
+- **Routes stay on the roads.** Pressing Enter before the router had answered, or taking back a waypoint, saved straight lines between the points; and a slow answer to an earlier click could replace the full route or bring back a waypoint you had removed. A request that failed after you pressed Esc left a line on the map. The Route tool now asks again after a waypoint is taken back, ignores outdated answers and errors, and saves a finished route once its path is in. If the router fails you still get straight lines and the message.
+
 ---
 
 ## [0.4.0] — 2026-11-24
