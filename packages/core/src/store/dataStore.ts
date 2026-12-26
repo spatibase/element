@@ -473,6 +473,31 @@ function keepExisting(selectedIds: string[], features: GeoJSONFeature[]): string
   return kept.length === selectedIds.length ? selectedIds : kept
 }
 
+/**
+ * Copies `text` through the browser's own copy command. For pages without the async clipboard API
+ * (plain http) and for embeds that may not use it (an iframe without `clipboard-write`): the system
+ * clipboard would keep what was copied before, and Cmd+V would paste that instead of the selection.
+ */
+function copyWithEvent(text: string): boolean {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false
+  let written = false
+  const onCopy = (e: ClipboardEvent) => {
+    if (!e.clipboardData) return
+    e.clipboardData.setData('text/plain', text)
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    written = true
+  }
+  window.addEventListener('copy', onCopy, true)
+  try {
+    return document.execCommand('copy') && written
+  } catch {
+    return false
+  } finally {
+    window.removeEventListener('copy', onCopy, true)
+  }
+}
+
 /** Validates a feature against its schema and sets bbox + _validation. */
 function validateAndFinalize(feature: GeoJSONFeature, schemas: Schema[]): GeoJSONFeature {
   if ('_drawType' in feature && !feature._drawType) {
@@ -929,13 +954,15 @@ export const createDataStore = (options?: DataStoreOptions) => {
     // copy above still works for pasting in this editor.
     const only = 'the selection can only be pasted in this editor'
     const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+    const clean = selected.map(({ _validation: _state, ...f }) => withFiniteBBox(f)) // as exportGeoJSON
+    const json = JSON.stringify({ type: 'FeatureCollection', features: clean }, null, 2)
     if (!clip?.writeText) {
+      if (copyWithEvent(json)) return Promise.resolve(true)
       reportError(new ElementEditorError('unsupported', 'clipboard', `The system clipboard is not available here; ${only}`), { quiet: true })
       return Promise.resolve(false)
     }
-    const clean = selected.map(({ _validation: _state, ...f }) => withFiniteBBox(f)) // as exportGeoJSON
-    const json = JSON.stringify({ type: 'FeatureCollection', features: clean }, null, 2)
     return clip.writeText(json).then(() => true, (err: unknown) => {
+      if (copyWithEvent(json)) return true
       reportError(new ElementEditorError('permission-denied', 'clipboard', `The browser blocked the system clipboard; ${only}`, { cause: err }), { quiet: true })
       return false
     })
