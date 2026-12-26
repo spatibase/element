@@ -609,8 +609,9 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
 
     function handlePaste(e: ClipboardEvent) {
       if (!isForThisEditor(e)) return
-      const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      // Text fields, the GeoJSON editor (contenteditable) and table cells take their own paste.
+      const target = e.target instanceof Element ? e.target : null
+      if (isTextTarget(target) || target?.closest('[role="grid"], [role="treegrid"]')) return
       if (uiStore.getState().readonly) return
 
       const text = e.clipboardData?.getData('text')
