@@ -473,6 +473,31 @@ function keepExisting(selectedIds: string[], features: GeoJSONFeature[]): string
   return kept.length === selectedIds.length ? selectedIds : kept
 }
 
+/**
+ * Copies `text` through the browser's own copy command. For pages without the async clipboard API
+ * (plain http) and for embeds that may not use it (an iframe without `clipboard-write`): the system
+ * clipboard would keep what was copied before, and Cmd+V would paste that instead of the selection.
+ */
+function copyWithEvent(text: string): boolean {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false
+  let written = false
+  const onCopy = (e: ClipboardEvent) => {
+    if (!e.clipboardData) return
+    e.clipboardData.setData('text/plain', text)
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    written = true
+  }
+  window.addEventListener('copy', onCopy, true)
+  try {
+    return document.execCommand('copy') && written
+  } catch {
+    return false
+  } finally {
+    window.removeEventListener('copy', onCopy, true)
+  }
+}
+
 /** Validates a feature against its schema and sets bbox + _validation. */
 function validateAndFinalize(feature: GeoJSONFeature, schemas: Schema[]): GeoJSONFeature {
   if ('_drawType' in feature && !feature._drawType) {
@@ -929,13 +954,15 @@ export const createDataStore = (options?: DataStoreOptions) => {
     // copy above still works for pasting in this editor.
     const only = 'the selection can only be pasted in this editor'
     const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+    const clean = selected.map(({ _validation: _state, ...f }) => withFiniteBBox(f)) // as exportGeoJSON
+    const json = JSON.stringify({ type: 'FeatureCollection', features: clean }, null, 2)
     if (!clip?.writeText) {
+      if (copyWithEvent(json)) return Promise.resolve(true)
       reportError(new ElementEditorError('unsupported', 'clipboard', `The system clipboard is not available here; ${only}`), { quiet: true })
       return Promise.resolve(false)
     }
-    const clean = selected.map(({ _validation: _state, ...f }) => withFiniteBBox(f)) // as exportGeoJSON
-    const json = JSON.stringify({ type: 'FeatureCollection', features: clean }, null, 2)
     return clip.writeText(json).then(() => true, (err: unknown) => {
+      if (copyWithEvent(json)) return true
       reportError(new ElementEditorError('permission-denied', 'clipboard', `The browser blocked the system clipboard; ${only}`, { cause: err }), { quiet: true })
       return false
     })
@@ -1612,15 +1639,17 @@ export const createDataStore = (options?: DataStoreOptions) => {
     // Ids stay unique: a feature copied in the text gets a new one, the first (or untouched) keeps its own.
     const taken = new Set<string>()
     for (const f of incoming) if (known.has(f)) taken.add(f.id)
+    const groupIds = new Set(get().groups.map((g) => g.id))
     const features = incoming.map((f) => {
       if (known.has(f)) return f
       const given = f.id !== undefined && f.id !== null ? String(f.id) : ''
       const id = given.length > 0 && !taken.has(given) ? given : crypto.randomUUID()
       taken.add(id)
       // The text's bbox is the one from before the edit: snapping, box select and "Zoom to" rely on it.
-      const { bbox: _old, ...rest } = f
+      const { bbox: _old, groupId, ...rest } = f
       const bbox = storedBBox(f.geometry)
-      return { ...rest, id, type: 'Feature' as const, properties: f.properties ?? {}, ...(bbox && { bbox }) }
+      // A feature in a group that doesn't exist would be missing from the layer list (as in import and paste).
+      return { ...rest, ...(groupId && groupIds.has(groupId) && { groupId }), id, type: 'Feature' as const, properties: f.properties ?? {}, ...(bbox && { bbox }) }
     })
     // Features deleted in the text leave the selection.
     const ids = new Set(features.map((f) => f.id))
