@@ -12,6 +12,7 @@ What changed in Element, release by release, and what it means for you and the p
 - **Cut hole says so when the hole misses the shape.** A hole drawn outside the selected area seemed to succeed: nothing changed on the map, but an undo step was added and a circle or rectangle lost its `_drawType`. Now nothing changes and an error says "The hole is outside the shape, so nothing changed. Draw it inside the shape."
 - **Editing a feature's properties no longer strips points that differ only in altitude.** A vertical line (a borehole, a climb straight up) collapsed to a single point after the first edit, which isn't valid GeoJSON, and a 3D track lost the points where it rose on the spot. A line whose points all lie on one spot also keeps two of them.
 - **Duplicate and paste put the copy next to the original.** In the "Spatial" geometry mode a copied geometry collection landed exactly on top of its original, and a shape across or beyond the 180th meridian came out stretched around the world or on the other side of the map. Far from the prime meridian the copy also moved in another direction, or hardly at all. Zoomed far out, a copy of a shape in the far south could end up below -90° latitude.
+- **Smooth keeps the altitudes of an area**, as it already did for a line. The corners are rounded exactly as before.
 
 ---
 

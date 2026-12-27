@@ -336,6 +336,13 @@ describe('smooth preview', () => {
     expect(parts(g)[0]).toHaveLength(2)
     expectValidPolygonal(g)
   })
+
+  it('keeps the altitudes of an area, as of a line', () => {
+    const ring = [[0, 0, 0], [4, 0, 4], [4, 4, 8], [0, 0, 0]]
+    const smoothed = [[1, 0, 1], [3, 0, 3], [4, 1, 5], [4, 3, 7], [3, 3, 6], [1, 1, 2], [1, 0, 1]]
+    expect(ok({ type: 'smooth', geometry: { type: 'Polygon', coordinates: [ring] }, iterations: 1 })).toEqual({ type: 'Polygon', coordinates: [smoothed] })
+    expect(ok({ type: 'smooth', geometry: { type: 'MultiPolygon', coordinates: [[ring]] }, iterations: 1 })).toEqual({ type: 'MultiPolygon', coordinates: [[smoothed]] })
+  })
 })
 
 describe('protocol', () => {

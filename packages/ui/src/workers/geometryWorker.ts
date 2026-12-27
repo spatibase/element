@@ -3,12 +3,11 @@ import { difference } from '@turf/difference'
 import { intersect } from '@turf/intersect'
 import { union } from '@turf/union'
 import { simplify } from '@turf/simplify'
-import { polygonSmooth } from '@turf/polygon-smooth'
 import { featureCollection, lineString, polygon } from '@turf/helpers'
 import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from 'geojson'
 import type { GeometryWorkerRequest, GeometryWorkerResponse } from '@element-editor/core/internal'
 import { onTurnOf } from '@element-editor/core/internal'
-import { smoothLine } from '../utils/lineSmooth'
+import { smoothLine, smoothRing } from '../utils/lineSmooth'
 
 type PolyFeature = Feature<Polygon | MultiPolygon>
 type PolyFC = FeatureCollection<Polygon | MultiPolygon>
@@ -123,12 +122,13 @@ self.onmessage = (e: MessageEvent<GeometryWorkerRequest>) => {
           ? payload.geometry
           : simplify(feature, { tolerance: payload.tolerance, highQuality: false, mutate: true }).geometry
       } else if (payload.geometry.type === 'LineString') {
-        // polygon-smooth only closes rings; lines stay open with fixed endpoints.
         geometry = { type: 'LineString', coordinates: smoothLine(payload.geometry.coordinates, payload.iterations) }
       } else if (payload.geometry.type === 'MultiLineString') {
         geometry = { type: 'MultiLineString', coordinates: payload.geometry.coordinates.map((l) => smoothLine(l, payload.iterations)) }
-      } else {
-        geometry = polygonSmooth(feature as PolyFeature, { iterations: payload.iterations }).features[0]?.geometry
+      } else if (payload.geometry.type === 'Polygon') {
+        geometry = { type: 'Polygon', coordinates: payload.geometry.coordinates.map((r) => smoothRing(r, payload.iterations)) }
+      } else if (payload.geometry.type === 'MultiPolygon') {
+        geometry = { type: 'MultiPolygon', coordinates: payload.geometry.coordinates.map((p) => p.map((r) => smoothRing(r, payload.iterations))) }
       }
       const response: GeometryWorkerResponse = geometry
         ? { id, ok: true, result: { type: payload.type, geometry } }

@@ -61,7 +61,7 @@ Reduce the vertex count of a polygon or line using the Ramer–Douglas–Peucker
 
 ## Smooth
 
-Add vertices to a polygon or line to produce a softer, rounder shape, using Chaikin corner cutting (Turf's `polygon-smooth` for polygons; the same scheme for lines, which stay open). Use this after importing sharp administrative boundaries, or to give manually-drawn areas a more natural appearance.
+Add vertices to a polygon or line to produce a softer, rounder shape, using Chaikin corner cutting. Lines stay open; points with an altitude keep one. Use this after importing sharp administrative boundaries, or to give manually-drawn areas a more natural appearance.
 
 **Supported geometry:** `Polygon`, `MultiPolygon`, `LineString`, `MultiLineString`.
 
