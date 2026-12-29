@@ -1488,15 +1488,6 @@ export const createDataStore = (options?: DataStoreOptions) => {
       const capacity = Math.min(userLimit, MAX_IMPORT_FEATURES)
 
       for (const f of incomingFeatures) {
-        // Enforce feature limit
-        if (newFeatures.length >= capacity) {
-          truncated = true
-          if (maxFeatures != null && capacity === userLimit) {
-            limitHit = { max: maxFeatures, added: newFeatures.length, incoming: incomingFeatures.length }
-          }
-          break
-        }
-
         // A known type alone isn't enough: a geometry without coordinates would crash
         // getGeometryBBox (and every renderer) and abort the whole import.
         if (!isGeometry(f?.geometry)) {
@@ -1518,7 +1509,16 @@ export const createDataStore = (options?: DataStoreOptions) => {
           duplicates++
           continue
         }
-        
+
+        // Enforce the feature limit. Only here: what is skipped above doesn't need room.
+        if (newFeatures.length >= capacity) {
+          truncated = true
+          if (maxFeatures != null && capacity === userLimit) {
+            limitHit = { max: maxFeatures, added: newFeatures.length, incoming: incomingFeatures.length }
+          }
+          break
+        }
+
         existingIds.add(id)
         
         // Strip orphan groupId

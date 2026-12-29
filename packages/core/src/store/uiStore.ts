@@ -760,6 +760,8 @@ export const createUIStore = (dataStore: StoreApi<DataStore>, options?: UIStoreO
         const coords = geometry.coordinates as [number, number][][][]
         freshDs.updateFeature(targetId!, freeGeometry({ type: 'Polygon', coordinates: coords[0] }))
 
+        // The pieces belong where the shape was: addFeature puts an ungrouped one into the last used group.
+        dataStore.setState({ lastActiveGroupId: target.groupId ?? null })
         for (let i = 1; i < coords.length; i++) {
           const feat: GeoJSONFeature = {
             ...target,
