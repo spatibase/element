@@ -39,6 +39,8 @@ import {
   commitTopoInsert,
   commitTopoDelete,
   insertedPosition,
+  findSharedEdgeNeighbors,
+  snapTargets,
   vertexEditPatch,
   withXY,
   attachLongPress,
@@ -294,7 +296,11 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
+    // Cmd+Tab: the other window gets the key up.
+    const onBlur = () => { topoSuppressedRef.current = false }
+    window.addEventListener('blur', onBlur)
     return () => {
+      window.removeEventListener('blur', onBlur)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
     }
@@ -573,6 +579,9 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
     const start = e.point
     let coord: [number, number] = [e.lngLat.lng, e.lngLat.lat]
     let started = false
+    // Not snapped to. Neighbours that share this edge get the new point too (shared-boundary
+    // editing), so it could never land close to the edge otherwise.
+    const noSnap = new Set([feature.id])
     const paint = rafThrottle(() => {
       paintLiveSource(wrapPart(feature.geometry, selectedPartIndex, applyVertexInsert(activePart, ringIdx, seg + 1, coord)))
     })
@@ -582,6 +591,9 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
         started = true
         hoverLockRef.current = true
         dataStore.getState().takeSnapshot()
+        if (isPoly && uiStore.getState().topoEditEnabled) {
+          for (const n of findSharedEdgeNeighbors(dataStore.getState().features, feature.id, a, b)) noSnap.add(n.featureId)
+        }
         document.querySelectorAll('.elm-midpoint-marker').forEach((el) => { (el as HTMLElement).style.display = 'none' })
         hoveredMidRef.current = null
         setFeatureDragActive(true)
@@ -589,7 +601,7 @@ export default function VertexEditor({ map, feature, initialSelectedIndices }: P
       coord = [me.lngLat.lng, me.lngLat.lat]
       const mod = me.originalEvent.metaKey || me.originalEvent.ctrlKey
       if (uiStore.getState().snapEnabled && !mod) {
-        const snap = findSnapPoint(coord[0], coord[1], map, dataStore.getState().features, 15, new Set([feature.id]))
+        const snap = findSnapPoint(coord[0], coord[1], map, snapTargets(dataStore.getState()), 15, noSnap)
         if (snap) coord = snap.lnglat
       }
       paint.schedule()

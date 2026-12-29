@@ -28,7 +28,7 @@ export interface SnapResult {
  * @param lng target longitude
  * @param lat target latitude
  * @param map Leaflet map instance (for pixel conversions)
- * @param features All features to snap against
+ * @param features All features to snap against (hidden ones are skipped)
  * @param threshold Pixel distance threshold for snapping
  * @param excludeFeatureIds Feature IDs to ignore (e.g. the one being dragged)
  */
@@ -139,7 +139,7 @@ export function findSnapPoint(
   }
 
   for (const f of features) {
-    if (excludeFeatureIds.has(f.id)) continue
+    if (f.hidden || excludeFeatureIds.has(f.id)) continue
     
     // BBox culling: a feature whose bbox misses the snap box has no vertex or
     // edge within reach. Features without a cached bbox take the exact checks.

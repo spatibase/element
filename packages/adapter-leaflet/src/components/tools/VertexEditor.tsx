@@ -9,6 +9,8 @@ import { useDataStore, useGeoStore } from '../../store/StoreContext'
 import type { GeoJSONFeature } from '@element-editor/core'
 import {
   findTopologicalNeighbors,
+  findSharedEdgeNeighbors,
+  snapTargets,
   groupNeighborsByFeature,
   applyTopoMove,
   neighbourPatch,
@@ -205,11 +207,19 @@ export function VertexEditor({
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
+    // Cmd+Tab: the other window gets the key up.
+    const onBlur = () => { topoSuppressedRef.current = false }
+    window.addEventListener('blur', onBlur)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
+      window.removeEventListener('blur', onBlur)
     }
   }, [])
+
+  // Neighbours that move along with the point being dragged (topological editing). They are no
+  // snap target: the point would snap back to where it shares their corner or edge.
+  const movingAlongRef = useRef<ReadonlySet<string>>(new Set())
 
   // Force re-render on pan/zoom so viewport-culled vertices update
   const [viewTick, setViewTick] = useState(0)
@@ -371,10 +381,12 @@ export function VertexEditor({
 
   /** Initialize topo neighbor data for a drag starting at the given coordinate. */
   function initTopoNeighbors(originalCoord: [number, number]) {
+    movingAlongRef.current = new Set()
     if (!uiStore.getState().topoEditEnabled) return
     const allFeatures = dataStore.getState().features
     const neighbors = findTopologicalNeighbors(allFeatures, feature.id, [originalCoord])
     topoNeighborsRef.current = groupNeighborsByFeature(neighbors)
+    movingAlongRef.current = new Set(topoNeighborsRef.current.keys())
     // Cache features snapshot — they don't change during drag
     const featMap = new Map<string, GeoJSONFeature>()
     for (const fid of topoNeighborsRef.current.keys()) {
@@ -386,20 +398,30 @@ export function VertexEditor({
     topoOriginalCoordRef.current = originalCoord
   }
 
+  /** Before a point is inserted into a segment: the neighbours that get it too (they share the segment). */
+  function initEdgeNeighbors(segmentIndex: number) {
+    movingAlongRef.current = new Set(isPolygon && uiStore.getState().topoEditEnabled
+      ? findSharedEdgeNeighbors(dataStore.getState().features, feature.id, coords[segmentIndex], coords[(segmentIndex + 1) % coords.length]).map((n) => n.featureId)
+      : [])
+  }
+
+  /** Where a dragged point lands (snapped, unless snapping is off or Cmd/Ctrl is held); shows the snap ring there. */
+  function snapDragged(map: L.Map, lng: number, lat: number, modKey = false): { lng: number; lat: number } {
+    const ui = uiStore.getState()
+    const snap = ui.snapEnabled && !modKey
+      ? findSnapPoint(lng, lat, map, snapTargets(dataStore.getState()), 15, new Set([feature.id, ...movingAlongRef.current]))
+      : null
+    if (snap) ui.setSnappedCoord(snap.latlng)
+    else if (ui.snappedCoord) ui.setSnappedCoord(null)
+    return snap ? { lng: snap.latlng[0], lat: snap.latlng[1] } : { lng, lat }
+  }
+
   function resolveSnap(e: LeafletEvent): { lng: number; lat: number } {
     const { lat, lng } = (e.target as LMarker).getLatLng()
-    const nativeEvent = (e as any).originalEvent as MouseEvent | undefined
-    const modKey = nativeEvent?.metaKey || nativeEvent?.ctrlKey
-    if (!uiStore.getState().snapEnabled || modKey) return { lng, lat }
     const map = (e.target as L.Marker & { _map: L.Map })._map
     if (!map) return { lng, lat }
-    const snap = findSnapPoint(lng, lat, map, dataStore.getState().features, 15, new Set([feature.id]))
-    if (snap) {
-      uiStore.getState().setSnappedCoord(snap.latlng)
-      return { lng: snap.latlng[0], lat: snap.latlng[1] }
-    }
-    if (uiStore.getState().snappedCoord) uiStore.getState().setSnappedCoord(null)
-    return { lng, lat }
+    const nativeEvent = (e as any).originalEvent as MouseEvent | undefined // absent at dragend
+    return snapDragged(map, lng, lat, nativeEvent?.metaKey || nativeEvent?.ctrlKey || topoSuppressedRef.current)
   }
 
   function previewCoords(e: LeafletEvent, newCoords: [number, number][]) {
@@ -414,10 +436,10 @@ export function VertexEditor({
 
   function finalizeDrag(e: LeafletEvent): { lng: number; lat: number } {
     originalLayerRef.current = null
-    const snappedCoord = uiStore.getState().snappedCoord
+    // Resolved afresh: `snappedCoord` may be the hover snap (SnapController), or from before Cmd/Ctrl went down.
+    const drop = resolveSnap(e)
     uiStore.getState().setSnappedCoord(null)
-    const { lat, lng } = (e.target as LMarker).getLatLng()
-    return snappedCoord ? { lng: snappedCoord[0], lat: snappedCoord[1] } : { lng, lat }
+    return drop
   }
 
   // --- Geometry commit helpers ---
@@ -635,6 +657,7 @@ export function VertexEditor({
     if (snapped) uiStore.getState().setSnappedCoord(null)
 
     dataStore.getState().takeSnapshot()
+    initEdgeNeighbors(bestIdx)
     hideMidpointMarkers()
     map.dragging.disable()
     // Suppress hover-name tooltip for the duration of the edge-drag insert.
@@ -643,16 +666,7 @@ export function VertexEditor({
     const layer = findOriginalLayer(map)
 
     function onMove(ev: L.LeafletMouseEvent) {
-      let lng = ev.latlng.lng, lat = ev.latlng.lat
-      if (uiStore.getState().snapEnabled) {
-        const snap = findSnapPoint(lng, lat, map, dataStore.getState().features, 15, new Set([feature.id]))
-        if (snap) {
-          uiStore.getState().setSnappedCoord(snap.latlng)
-          lng = snap.latlng[0]; lat = snap.latlng[1]
-        } else if (uiStore.getState().snappedCoord) {
-          uiStore.getState().setSnappedCoord(null)
-        }
-      }
+      const { lng, lat } = snapDragged(map, ev.latlng.lng, ev.latlng.lat, ev.originalEvent.metaKey || ev.originalEvent.ctrlKey)
       curLng = lng; curLat = lat
       if (layer) {
         if (isPolygon) {
@@ -849,6 +863,7 @@ export function VertexEditor({
             click: (e) => handleAddVertex(mp.index, e as unknown as LeafletMouseEvent),
             dragstart: () => {
               dataStore.getState().takeSnapshot()
+              initEdgeNeighbors(mp.index)
               hideMidpointMarkers()
               // Pin hover to this segment so map mousemove can't yank the marker
               // out from under the active drag. Released on dragend.

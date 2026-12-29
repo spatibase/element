@@ -44,6 +44,7 @@ export { canProcessShape, isLineGeometryType, countShapeVertices } from './utils
 // Topology (shared vertices / edges)
 export {
   findTopologicalNeighbors,
+  findSharedEdgeNeighbors,
   groupNeighborsByFeature,
   applyTopoMove,
   commitTopoMove,
@@ -53,6 +54,7 @@ export {
   neighbourPatch,
 } from './utils/topology'
 export type { NeighborVertex, TopoUpdate } from './utils/topology'
+export { snapTargets } from './utils/snapTargets'
 
 // Floating-box placement (tooltips, cursor hints)
 export { placeBox } from './utils/placeBox'

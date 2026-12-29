@@ -1,5 +1,6 @@
 import { useMap, useMapEvents } from 'react-leaflet'
 import { useGeoStore, useUIStore } from '../store/StoreContext'
+import { snapTargets } from '@element-editor/core/internal'
 import { findSnapPoint } from '../utils/snapping'
 import { Marker } from 'react-leaflet'
 import { divIcon, type LeafletMouseEvent } from 'leaflet'
@@ -42,7 +43,7 @@ export default function SnapController() {
       return
     }
 
-    const features = dataStore.getState().features
+    const features = snapTargets(dataStore.getState())
     // Never snap to a feature just added under the still cursor (freshFeature.ts).
     const fresh = freshFeatureId()
     const exclude = new Set<string>(fresh ? [fresh] : [])
