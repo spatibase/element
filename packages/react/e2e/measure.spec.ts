@@ -3,7 +3,7 @@
  * selection, deletion, and regression tests for known bugs.
  */
 import { test, expect, MAP } from './fixtures'
-import { waitForMap } from './helpers'
+import { waitForMap, waitForDrawnAt } from './helpers'
 
 // Shared setup: navigate, wait for map, focus it
 async function setup(page: Parameters<typeof waitForMap>[0]) {
@@ -262,6 +262,7 @@ test.describe('Measure tool — selection and deletion', () => {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(100)
     // Click on the measurement line midpoint to select it
+    await waitForDrawnAt(page, cx, cy, 'measurement')
     await page.mouse.click(cx, cy)
     await page.waitForTimeout(200)
     // Delete the selected measurement
@@ -280,6 +281,7 @@ test.describe('Measure tool — selection and deletion', () => {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(100)
     // Select it
+    await waitForDrawnAt(page, cx, cy, 'measurement')
     await page.mouse.click(cx, cy)
     await page.waitForTimeout(200)
     // Escape should deselect, not delete
@@ -305,6 +307,7 @@ test.describe('Measure tool — regressions', () => {
     await page.waitForTimeout(100)
 
     // Hover over the measurement line to show the segment tooltip
+    await waitForDrawnAt(page, cx, cy, 'measurement')
     await page.mouse.move(cx, cy)
     await page.waitForTimeout(400)
     const tooltip = page.locator('.elm-feature-tooltip')
@@ -333,6 +336,7 @@ test.describe('Measure tool — regressions', () => {
     await page.waitForTimeout(100)
 
     // Select then delete
+    await waitForDrawnAt(page, cx, cy, 'measurement')
     await page.mouse.click(cx, cy)
     await page.waitForTimeout(200)
     await page.keyboard.press('Delete')

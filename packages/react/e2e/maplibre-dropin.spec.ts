@@ -3,7 +3,7 @@
  * The fixture answers basemap tile hosts offline (basemap styles themselves are bundled).
  */
 import { test, expect, type Page } from './fixtures'
-import { importGeoJSON, waitForMap, featureCount, drawPolygon, selectedIds } from './helpers'
+import { importGeoJSON, waitForMap, waitForDrawnAt, featureCount, drawPolygon, selectedIds } from './helpers'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 
 test.skip(({ engine }) => engine !== 'maplibre', 'MapLibre drop-in props (basemap catalog, sprite, style switching)')
@@ -42,6 +42,7 @@ test('draws a polygon with the toolbar keys and clicking it selects it', async (
   const { cx, cy } = await drawPolygon(page)
   await page.keyboard.press('Escape')
   await expect.poll(() => page.evaluate(() => window.__elementEditorTest!.dataStore.getState().selectedIds.length)).toBe(0)
+  await waitForDrawnAt(page, cx, cy)
   await page.mouse.click(cx, cy)
   await expect.poll(() => page.evaluate(() => window.__elementEditorTest!.dataStore.getState().selectedIds.length)).toBe(1)
 })
