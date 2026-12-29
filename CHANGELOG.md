@@ -6,6 +6,12 @@ What changed in Element, release by release, and what it means for you and the p
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting a feature while you drag it no longer adds an empty undo step.** Undo then seemed to do nothing the first time. On MapLibre an Alt+drag copy also took two steps to undo; it now takes one.
+- **On a touch screen the first tap after moving a feature works on Leaflet.** A tap on the empty map was ignored once, so the feature stayed selected.
+- **Enter that finishes a measurement only finishes it.** With a line or area selected, and "Return to select after each shape" on, it also switched that feature to point editing.
+
 ---
 
 ## [0.4.0] — 2026-11-24

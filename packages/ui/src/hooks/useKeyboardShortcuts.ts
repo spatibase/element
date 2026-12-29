@@ -413,8 +413,9 @@ export function useKeyboardShortcuts(container?: HTMLElement | null) {
       }
 
 
-      // Enter / Cmd+Enter — finish line/polygon/route drawing
-      if (e.key === 'Enter') {
+      // Enter / Cmd+Enter — finish line/polygon/route drawing. `defaultPrevented`: the adapter's
+      // DrawingLayer just finished a measurement with it.
+      if (e.key === 'Enter' && !e.defaultPrevented) {
         const canFinishDrawing = (!inInput || e.metaKey || e.ctrlKey)
         // If drawing tools are active, Enter should finish drawing even if the side panel is open.
         // Side panel uses Cmd+Enter to save, but we short-circuit that in the SidePanel if a tool is active.

@@ -3,7 +3,7 @@ import { useMap } from 'react-leaflet'
 import type { LeafletMouseEvent } from 'leaflet'
 import { type GeoJSONFeature } from '@element-editor/core'
 import { project, translateGeometryVisually, translateGeometrySpatially } from '@element-editor/core/internal'
-import { useDataStore, useGeoStore } from '../store/StoreContext'
+import { useGeoStore } from '../store/StoreContext'
 import { useDuplicateDrag } from './useDuplicateDrag'
 import { computeDragDisplay } from '../utils/dragUtils'
 import type { MapInteractionMachine } from './useMapInteractionMachine'
@@ -33,7 +33,6 @@ export function useFeatureDrag<C extends unknown[]>(
   onLiveMove: (translated: C, isDuplicate: boolean) => void,
 ) {
   const { dataStore, uiStore } = useGeoStore()
-  const updateFeature = useDataStore((s) => s.updateFeature)
   const map = useMap()
 
   const [dragDelta, setDragDelta] = useState<[number, number] | null>(null)
@@ -149,8 +148,8 @@ export function useFeatureDrag<C extends unknown[]>(
       if (isDuplicate) {
         dataStore.getState().duplicateFeaturesAtPosition([{ sourceId: feature.id, geometry }])
       } else {
-        dataStore.getState().takeSnapshot()
-        updateFeature(feature.id, { geometry })
+        // One undo step, and none when the feature was deleted during the drag.
+        dataStore.getState().updateFeatures([{ id: feature.id, patch: { geometry } }], { undoable: true })
       }
       interaction.markDragEnd()
     }

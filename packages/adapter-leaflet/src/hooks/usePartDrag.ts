@@ -9,7 +9,7 @@ import {
   setPartGeometry,
 } from '@element-editor/core/internal'
 import type { GeoJSONFeature } from '@element-editor/core'
-import { useDataStore, useGeoStore } from '@element-editor/ui'
+import { useGeoStore } from '@element-editor/ui'
 import type { MapInteractionMachine } from './useMapInteractionMachine'
 import { canPlainDragSelected, markSelectedPress, pastSlop, setActiveFeatureDrag, MOVING_FEATURE_CLASS } from '../utils/selectedDrag'
 
@@ -38,7 +38,6 @@ export function usePartDrag(
   onLiveMove?: (delta: [number, number], mode: 'visual' | 'spatial', activePartIdx: number | null) => void,
 ) {
   const { dataStore, uiStore } = useGeoStore()
-  const updateFeature = useDataStore((s) => s.updateFeature)
   const map = useMap()
 
   const [dragDelta, setDragDelta] = useState<[number, number] | null>(null)
@@ -150,18 +149,15 @@ export function usePartDrag(
       dragStart.current = null
       liveDeltaRef.current = null
       setDragDelta(null)
-      dataStore.getState().takeSnapshot()
 
       const delta: [number, number] = [dlng, dlat]
       const visual = mode === 'visual'
       const partIdx = uiStore.getState().selectedPartIndex
-      if (partIdx != null) {
-        const partGeom = getPartGeometry(feature.geometry, partIdx)
-        const newGeom = setPartGeometry(feature.geometry, partIdx, offsetSimpleGeometry(partGeom, delta, visual))
-        updateFeature(feature.id, { geometry: newGeom })
-      } else {
-        updateFeature(feature.id, { geometry: offsetGeometry(feature.geometry, delta, visual) })
-      }
+      const geometry = partIdx != null
+        ? setPartGeometry(feature.geometry, partIdx, offsetSimpleGeometry(getPartGeometry(feature.geometry, partIdx), delta, visual))
+        : offsetGeometry(feature.geometry, delta, visual)
+      // One undo step, and none when the feature was deleted during the drag.
+      dataStore.getState().updateFeatures([{ id: feature.id, patch: { geometry } }], { undoable: true })
       interaction.markDragEnd()
     }
 
